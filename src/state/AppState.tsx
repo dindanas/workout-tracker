@@ -1,7 +1,10 @@
 import React, { createContext, useContext, useMemo, useState } from "react";
 import type { Exercise, Session, SetEntry, SessionExercise, Template } from "../models/types";
 
-const makeId = () => crypto.randomUUID();
+const makeId = () =>
+  typeof crypto !== "undefined" && "randomUUID" in crypto
+    ? crypto.randomUUID()
+    : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 
 const starterTemplates: Template[] = [
   {
