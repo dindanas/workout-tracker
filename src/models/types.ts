@@ -20,13 +20,18 @@ export type SetEntry = {
 export type SessionExercise = {
   id: string;
   exerciseId: string;
+  name: string;
   sets: SetEntry[];
+  isSkipped: boolean;
 };
 
 export type Session = {
   id: string;
   templateId: string;
+  templateName: string;
+  sessionDate: string;
   startedAt: string;
   finishedAt?: string;
   exercises: SessionExercise[];
 };
+

@@ -25,26 +25,34 @@ export const HistoryPage = ({
             </button>
           }
         />
+        <div className="card card--empty">
+          <p>Date: {selectedSession.sessionDate}</p>
+        </div>
         <div className="stack">
           {selectedSession.exercises.map((exercise) => {
-            const exerciseName = template?.exercises.find((item) => item.id === exercise.exerciseId)?.name;
+            const exerciseName = exercise.name || template?.exercises.find((item) => item.id === exercise.exerciseId)?.name;
             return (
               <div key={exercise.id} className="card">
-                <h2>{exerciseName ?? "Exercise"}</h2>
-                <div className="set-grid">
-                  {exercise.sets.map((set, index) => (
-                    <div key={set.id} className="set-row">
-                      <span className="set-row__index">Set {index + 1}</span>
-                      <div className="set-row__value">
-                        <strong>{set.weight || "-"}</strong> lbs
-                      </div>
-                      <div className="set-row__value">
-                        <strong>{set.reps || "-"}</strong> reps
-                      </div>
-                      <div className="set-row__note">{set.note || "No note"}</div>
-                    </div>
-                  ))}
+                <div className="card__header">
+                  <h2>{exerciseName ?? "Exercise"}</h2>
+                  {exercise.isSkipped ? <span className="pill">Skipped</span> : null}
                 </div>
+                {!exercise.isSkipped && (
+                  <div className="set-grid">
+                    {exercise.sets.map((set, index) => (
+                      <div key={set.id} className="set-row">
+                        <span className="set-row__index">Set {index + 1}</span>
+                        <div className="set-row__value">
+                          <strong>{set.weight || "-"}</strong> kg
+                        </div>
+                        <div className="set-row__value">
+                          <strong>{set.reps || "-"}</strong> reps
+                        </div>
+                        <div className="set-row__note">{set.note || "No note"}</div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             );
           })}
@@ -60,7 +68,7 @@ export const HistoryPage = ({
         {sessions
           .filter((session) => session.finishedAt)
           .map((session) => {
-            const templateName = templates.find((item) => item.id === session.templateId)?.name ?? "Session";
+            const templateName = templates.find((item) => item.id === session.templateId)?.name ?? session.templateName;
             return (
               <button
                 key={session.id}
@@ -70,7 +78,7 @@ export const HistoryPage = ({
               >
                 <div>
                   <h2>{templateName}</h2>
-                  <p>{new Date(session.startedAt).toLocaleDateString()}</p>
+                  <p>{session.sessionDate}</p>
                 </div>
                 <span className="pill">View</span>
               </button>
@@ -86,3 +94,4 @@ export const HistoryPage = ({
     </section>
   );
 };
+

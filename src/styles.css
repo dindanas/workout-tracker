@@ -25,7 +25,8 @@ p {
 }
 
 button,
-input {
+input,
+select {
   font: inherit;
 }
 
@@ -103,6 +104,10 @@ input {
   align-items: flex-start;
 }
 
+.card--skipped {
+  opacity: 0.75;
+}
+
 .card__chevron {
   font-size: 1.4rem;
   color: #9aa6b4;
@@ -123,11 +128,24 @@ input {
   color: #4a5562;
 }
 
-input {
+label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  font-size: 0.9rem;
+  color: #4a5562;
+}
+
+input,
+select {
   padding: 0.7rem 0.9rem;
   border-radius: 12px;
   border: 1px solid #d7dee6;
   background: #f8fafc;
+}
+
+.input--prefill::placeholder {
+  color: #b0b8c4;
 }
 
 .primary-button,
@@ -146,6 +164,11 @@ input {
   text-align: center;
 }
 
+.primary-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
 .ghost-button {
   background: #eef2ff;
   color: #1c4cfd;
@@ -155,7 +178,7 @@ input {
   background: none;
   color: #4a5562;
   padding: 0;
-  align-self: flex-start;
+  align-self: center;
 }
 
 .text-button--danger {
@@ -168,6 +191,17 @@ input {
   padding: 0.3rem 0.9rem;
   border-radius: 999px;
   font-weight: 600;
+}
+
+.muted {
+  color: #9aa6b4;
+}
+
+.chip-group {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  justify-content: flex-end;
 }
 
 .set-grid {
@@ -252,3 +286,4 @@ input {
     flex: 1;
   }
 }
+

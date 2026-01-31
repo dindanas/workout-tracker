@@ -6,18 +6,20 @@ export const TemplateEditorPage = ({
   onBack,
   onAddExercise,
   onRemoveExercise,
-  onUpdateExercise
+  onUpdateExercise,
+  onRenameTemplate
 }: {
   template: Template;
   onBack: () => void;
   onAddExercise: (templateId: string) => void;
   onRemoveExercise: (templateId: string, exerciseId: string) => void;
   onUpdateExercise: (templateId: string, exerciseId: string, updates: { name?: string; defaultSets?: number }) => void;
+  onRenameTemplate: (templateId: string, name: string) => void;
 }) => {
   return (
     <section className="page">
       <ScreenHeader
-        title={template.name}
+        title="Template editor"
         subtitle="Adjust exercises and default sets."
         action={
           <button className="ghost-button" type="button" onClick={onBack}>
@@ -26,6 +28,15 @@ export const TemplateEditorPage = ({
         }
       />
       <div className="stack">
+        <div className="card card--form">
+          <label>
+            Template name
+            <input
+              value={template.name}
+              onChange={(event) => onRenameTemplate(template.id, event.target.value)}
+            />
+          </label>
+        </div>
         {template.exercises.map((exercise) => (
           <div key={exercise.id} className="card card--form">
             <label>
@@ -66,3 +77,4 @@ export const TemplateEditorPage = ({
     </section>
   );
 };
+

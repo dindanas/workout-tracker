@@ -16,12 +16,16 @@ export const App = () => {
     templates,
     sessions,
     activeSessionId,
+    addTemplate,
+    updateTemplateName,
     addExercise,
     removeExercise,
     updateExercise,
     startSession,
     addSet,
     updateSet,
+    addCustomExercise,
+    toggleExerciseSkipped,
     finishSession
   } = useAppState();
 
@@ -33,7 +37,14 @@ export const App = () => {
     <div className="app-shell">
       <main className="content">
         {activeTab === "templates" && !selectedTemplate && (
-          <TemplatesPage templates={templates} onSelect={setSelectedTemplateId} />
+          <TemplatesPage
+            templates={templates}
+            onSelect={setSelectedTemplateId}
+            onCreateTemplate={(name) => {
+              const newId = addTemplate(name);
+              setSelectedTemplateId(newId);
+            }}
+          />
         )}
         {activeTab === "templates" && selectedTemplate && (
           <TemplateEditorPage
@@ -42,15 +53,19 @@ export const App = () => {
             onAddExercise={addExercise}
             onRemoveExercise={removeExercise}
             onUpdateExercise={updateExercise}
+            onRenameTemplate={updateTemplateName}
           />
         )}
         {activeTab === "workout" && (
           <WorkoutPage
             templates={templates}
+            sessions={sessions}
             activeSession={activeSession}
             onStart={startSession}
             onAddSet={addSet}
             onUpdateSet={updateSet}
+            onAddCustomExercise={addCustomExercise}
+            onToggleExerciseSkipped={toggleExerciseSkipped}
             onFinish={finishSession}
           />
         )}

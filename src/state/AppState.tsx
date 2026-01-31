@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useMemo, useState } from "react";
-import type { Exercise, Session, SetEntry, Template } from "../models/types";
+import type { Exercise, Session, SetEntry, SessionExercise, Template } from "../models/types";
 
 const makeId = () => crypto.randomUUID();
 
@@ -35,15 +35,25 @@ const starterTemplates: Template[] = [
 
 const blankSet = (): SetEntry => ({ id: makeId(), weight: "", reps: "", note: "" });
 
+const buildSessionExercise = (exercise: Exercise): SessionExercise => ({
+  id: makeId(),
+  exerciseId: exercise.id,
+  name: exercise.name,
+  isSkipped: false,
+  sets: Array.from({ length: Math.max(1, exercise.defaultSets) }, () => blankSet())
+});
+
 export type AppState = {
   templates: Template[];
   sessions: Session[];
   activeSessionId: string | null;
+  addTemplate: (name: string) => string;
   updateTemplate: (template: Template) => void;
+  updateTemplateName: (templateId: string, name: string) => void;
   addExercise: (templateId: string) => void;
   removeExercise: (templateId: string, exerciseId: string) => void;
   updateExercise: (templateId: string, exerciseId: string, updates: Partial<Exercise>) => void;
-  startSession: (templateId: string) => void;
+  startSession: (templateId: string, sessionDate: string) => void;
   addSet: (sessionId: string, exerciseId: string) => void;
   updateSet: (
     sessionId: string,
@@ -51,8 +61,9 @@ export type AppState = {
     setId: string,
     updates: Partial<SetEntry>
   ) => void;
+  addCustomExercise: (sessionId: string, name: string) => void;
+  toggleExerciseSkipped: (sessionId: string, exerciseId: string) => void;
   finishSession: (sessionId: string) => void;
-  clearActiveSession: () => void;
 };
 
 const AppStateContext = createContext<AppState | null>(null);
@@ -62,8 +73,20 @@ export const AppStateProvider = ({ children }: { children: React.ReactNode }) =>
   const [sessions, setSessions] = useState<Session[]>([]);
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
 
+  const addTemplate = (name: string) => {
+    const newTemplate: Template = { id: makeId(), name, exercises: [] };
+    setTemplates((prev) => [newTemplate, ...prev]);
+    return newTemplate.id;
+  };
+
   const updateTemplate = (updated: Template) => {
     setTemplates((prev) => prev.map((template) => (template.id === updated.id ? updated : template)));
+  };
+
+  const updateTemplateName = (templateId: string, name: string) => {
+    setTemplates((prev) =>
+      prev.map((template) => (template.id === templateId ? { ...template, name } : template))
+    );
   };
 
   const addExercise = (templateId: string) => {
@@ -100,18 +123,16 @@ export const AppStateProvider = ({ children }: { children: React.ReactNode }) =>
     );
   };
 
-  const startSession = (templateId: string) => {
+  const startSession = (templateId: string, sessionDate: string) => {
     const template = templates.find((item) => item.id === templateId);
     if (!template) return;
     const session: Session = {
       id: makeId(),
       templateId: template.id,
+      templateName: template.name,
+      sessionDate,
       startedAt: new Date().toISOString(),
-      exercises: template.exercises.map((exercise) => ({
-        id: makeId(),
-        exerciseId: exercise.id,
-        sets: Array.from({ length: Math.max(1, exercise.defaultSets) }, () => blankSet())
-      }))
+      exercises: template.exercises.map((exercise) => buildSessionExercise(exercise))
     };
     setSessions((prev) => [session, ...prev]);
     setActiveSessionId(session.id);
@@ -156,6 +177,38 @@ export const AppStateProvider = ({ children }: { children: React.ReactNode }) =>
     );
   };
 
+  const addCustomExercise = (sessionId: string, name: string) => {
+    setSessions((prev) =>
+      prev.map((session) => {
+        if (session.id !== sessionId) return session;
+        const newExercise: SessionExercise = {
+          id: makeId(),
+          exerciseId: makeId(),
+          name,
+          isSkipped: false,
+          sets: [blankSet()]
+        };
+        return { ...session, exercises: [...session.exercises, newExercise] };
+      })
+    );
+  };
+
+  const toggleExerciseSkipped = (sessionId: string, exerciseId: string) => {
+    setSessions((prev) =>
+      prev.map((session) => {
+        if (session.id !== sessionId) return session;
+        return {
+          ...session,
+          exercises: session.exercises.map((exercise) =>
+            exercise.exerciseId === exerciseId
+              ? { ...exercise, isSkipped: !exercise.isSkipped }
+              : exercise
+          )
+        };
+      })
+    );
+  };
+
   const finishSession = (sessionId: string) => {
     setSessions((prev) =>
       prev.map((session) =>
@@ -170,22 +223,23 @@ export const AppStateProvider = ({ children }: { children: React.ReactNode }) =>
     setActiveSessionId(null);
   };
 
-  const clearActiveSession = () => setActiveSessionId(null);
-
   const value = useMemo(
     () => ({
       templates,
       sessions,
       activeSessionId,
+      addTemplate,
       updateTemplate,
+      updateTemplateName,
       addExercise,
       removeExercise,
       updateExercise,
       startSession,
       addSet,
       updateSet,
-      finishSession,
-      clearActiveSession
+      addCustomExercise,
+      toggleExerciseSkipped,
+      finishSession
     }),
     [templates, sessions, activeSessionId]
   );
@@ -200,3 +254,4 @@ export const useAppState = () => {
   }
   return context;
 };
+
