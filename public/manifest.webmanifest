@@ -1,0 +1,10 @@
+{
+  "name": "Workout Tracker",
+  "short_name": "Workout",
+  "description": "A private, offline-first workout log.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f4f5f7",
+  "theme_color": "#1c4cfd",
+  "icons": [{ "src": "./icons/icon-180.svg", "sizes": "180x180", "type": "image/svg+xml", "purpose": "any" }, { "src": "./icons/icon-512.svg", "sizes": "512x512", "type": "image/svg+xml", "purpose": "any maskable" }]
+}

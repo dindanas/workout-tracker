@@ -1,13 +1,2 @@
 import { ScreenHeader } from "../components/ScreenHeader";
-
-export const SettingsPage = () => {
-  return (
-    <section className="page">
-      <ScreenHeader title="Settings" subtitle="Offline-first features coming soon." />
-      <div className="card card--empty">
-        <h2>Stay tuned</h2>
-        <p>We'll add backups, units, and timers next.</p>
-      </div>
-    </section>
-  );
-};
+export const SettingsPage = ({ isPersistent, onReset }: { isPersistent: boolean; onReset: () => void }) => <section className="page"><ScreenHeader title="Settings" subtitle="Your gym log stays on this device." /><div className="card"><h2>Data storage</h2><p>{isPersistent ? "Workout data is saved automatically on this iPhone and works offline." : "Browser storage is unavailable. Your latest changes may not be retained."}</p></div><div className="card"><h2>Install on iPhone</h2><p>Open this site in Safari, tap Share, then choose Add to Home Screen. The installed app opens full-screen and remains available offline.</p></div><div className="card"><h2>Reset local data</h2><p>This permanently removes all local templates and workout history from this device.</p><button className="text-button text-button--danger" type="button" onClick={() => { if (window.confirm("Delete all locally saved workout data? This cannot be undone.")) onReset(); }}>Delete local data</button></div></section>;
