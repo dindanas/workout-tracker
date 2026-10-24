@@ -1,4 +1,30 @@
-import type { ReactNode } from "react";
-export type TabKey = "templates" | "workout" | "history" | "settings";
-const tabs: { key: TabKey; label: string; icon: ReactNode }[] = [{ key: "templates", label: "Templates", icon: "📋" }, { key: "workout", label: "Workout", icon: "🏋️" }, { key: "history", label: "History", icon: "🕒" }, { key: "settings", label: "Settings", icon: "⚙️" }];
-export const BottomNav = ({ active, onChange }: { active: TabKey; onChange: (key: TabKey) => void }) => <nav className="bottom-nav" aria-label="Main navigation">{tabs.map((tab) => <button key={tab.key} className={`bottom-nav__item ${active === tab.key ? "is-active" : ""}`} onClick={() => onChange(tab.key)} type="button"><span className="bottom-nav__icon" aria-hidden="true">{tab.icon}</span><span className="bottom-nav__label">{tab.label}</span></button>)}</nav>;
+import { Icon, type IconName } from "./Icon";
+export type Tab = "workout" | "routines" | "history" | "settings";
+const tabs: { id: Tab; label: string; icon: IconName }[] = [
+  { id: "workout", label: "Workout", icon: "workout" },
+  { id: "routines", label: "Routines", icon: "routines" },
+  { id: "history", label: "History", icon: "history" },
+  { id: "settings", label: "Settings", icon: "settings" },
+];
+export function BottomNav({
+  active,
+  navigate,
+}: {
+  active: Tab;
+  navigate: (tab: Tab) => void;
+}) {
+  return (
+    <nav className="bottom-nav" aria-label="Main navigation">
+      {tabs.map((tab) => (
+        <button
+          key={tab.id}
+          aria-current={active === tab.id ? "page" : undefined}
+          onClick={() => navigate(tab.id)}
+        >
+          <Icon name={tab.icon} />
+          {tab.label}
+        </button>
+      ))}
+    </nav>
+  );
+}

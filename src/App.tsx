@@ -1,20 +1,229 @@
-import { useState } from "react";
-import "./styles.css";
-import { BottomNav, type TabKey } from "./components/BottomNav";
-import { TemplatesPage } from "./pages/TemplatesPage";
-import { TemplateEditorPage } from "./pages/TemplateEditorPage";
+import { useEffect, useState } from "react";
+import { BottomNav, type Tab } from "./components/BottomNav";
+import { Header } from "./components/Controls";
+import { activeSession } from "./domain/selectors";
+import { initialData, localDay } from "./domain/model";
+import type { Action } from "./domain/transitions";
+import { useApp } from "./state/AppState";
+import { download, exportBackup } from "./storage/storage";
+import { usePwa } from "./pwa";
 import { WorkoutPage } from "./pages/WorkoutPage";
+import { RoutinesPage } from "./pages/RoutinesPage";
 import { HistoryPage } from "./pages/HistoryPage";
 import { SettingsPage } from "./pages/SettingsPage";
-import { useAppState } from "./state/AppState";
-export const App = () => {
-  const [activeTab, setActiveTab] = useState<TabKey>("workout"); const [templateId, setTemplateId] = useState<string | null>(null); const [sessionId, setSessionId] = useState<string | null>(null); const state = useAppState();
-  const activeSession = state.sessions.find((item) => item.id === state.activeSessionId) ?? null;
-  return <div className="app-shell"><main className="content">
-    {activeTab === "templates" && !templateId && <TemplatesPage templates={state.templates} onSelect={setTemplateId} onCreateTemplate={(name) => setTemplateId(state.addTemplate(name))} />}
-    {activeTab === "templates" && templateId && state.templates.find((item) => item.id === templateId) && <TemplateEditorPage template={state.templates.find((item) => item.id === templateId)!} onBack={() => setTemplateId(null)} onAddExercise={state.addExercise} onRemoveExercise={state.removeExercise} onUpdateExercise={state.updateExercise} onRenameTemplate={state.updateTemplateName} />}
-    {activeTab === "workout" && <WorkoutPage templates={state.templates} sessions={state.sessions} activeSession={activeSession} onStart={state.startSession} onAddSet={state.addSet} onUpdateSet={state.updateSet} onAddCustomExercise={state.addCustomExercise} onToggleExerciseSkipped={state.toggleExerciseSkipped} onFinish={state.finishSession} />}
-    {activeTab === "history" && <HistoryPage sessions={state.sessions} templates={state.templates} selectedSession={state.sessions.find((item) => item.id === sessionId) ?? null} onSelectSession={setSessionId} />}
-    {activeTab === "settings" && <SettingsPage isPersistent={state.isPersistent} onReset={state.resetData} />}
-  </main><BottomNav active={activeTab} onChange={(tab) => { setActiveTab(tab); if (tab !== "templates") setTemplateId(null); if (tab !== "history") setSessionId(null); }} /></div>;
-};
+const tabs = ["workout", "routines", "history", "settings"];
+function route() {
+  const [tab, id] = location.hash.slice(1).split("/");
+  return {
+    tab: tabs.includes(tab) ? (tab as Tab) : ("workout" as Tab),
+    id: id ?? null,
+  };
+}
+export function App() {
+  const state = useApp();
+  const { data, store } = state;
+  const [current, setCurrent] = useState(route);
+  const [error, setError] = useState("");
+  const [updating, setUpdating] = useState(false);
+  const pwa = usePwa();
+  useEffect(() => {
+    const handler = () => {
+      setCurrent(route());
+      setError("");
+      requestAnimationFrame(() => {
+        if (!document.querySelector("dialog[open]"))
+          document.getElementById("page-title")?.focus();
+      });
+    };
+    window.addEventListener("hashchange", handler);
+    return () => window.removeEventListener("hashchange", handler);
+  }, []);
+  const navigate = (tab: Tab, id?: string | null) => {
+    location.hash = `${tab}${id ? `/${id}` : ""}`;
+  };
+  const act = (action: Action) => {
+    try {
+      store.dispatch(action);
+      setError("");
+      return true;
+    } catch (e) {
+      setError(
+        e instanceof Error ? e.message : "This change could not be applied.",
+      );
+      return false;
+    }
+  };
+  const exportCurrent = () => {
+    if (data) download(`workout-backup-${localDay()}.json`, exportBackup(data));
+    else if (state.recovery) download("workout-recovery.json", state.recovery);
+  };
+  const update = async () => {
+    setUpdating(true);
+    if (!(await store.flush())) {
+      setError("Save your changes or export them before updating.");
+      setUpdating(false);
+      return;
+    }
+    if (pwa.waiting) {
+      const reload = () => location.reload();
+      navigator.serviceWorker.addEventListener("controllerchange", reload, {
+        once: true,
+      });
+      pwa.waiting.postMessage({ type: "ACTIVATE" });
+    } else location.reload();
+  };
+  if (!data)
+    return (
+      <main className="content recovery">
+        <Header title="Your log needs attention" />
+        <div className="card">
+          <p role="alert">{state.message}</p>
+          <p>
+            Your stored content has not been overwritten. Export it for recovery
+            before replacing it. Unsupported backups require a matching app
+            version.
+          </p>
+          {state.recovery && (
+            <button onClick={exportCurrent}>Export stored content</button>
+          )}
+          <button onClick={() => location.reload()}>Retry opening</button>
+          <button
+            className="danger"
+            onClick={() => {
+              if (
+                confirm(
+                  "Replace the unreadable log with a fresh one? Export it first.",
+                )
+              )
+                void store.replace(initialData());
+            }}
+          >
+            Replace with fresh log
+          </button>
+        </div>
+      </main>
+    );
+  const active = activeSession(data);
+  return (
+    <div className="app-shell">
+      <a
+        className="skip-link"
+        href="#main"
+        onClick={(e) => {
+          e.preventDefault();
+          document.getElementById("main")?.focus();
+        }}
+      >
+        Skip to content
+      </a>
+      <div className="status-wrap">
+        <div
+          className={`save-status ${state.status}`}
+          role="status"
+          aria-live="polite"
+        >
+          <span>
+            {state.status === "saved" ? "● Saved locally" : state.message}
+          </span>
+          <span className="offline-status">
+            {pwa.offline ? "Offline ready" : "Offline not ready"}
+          </span>
+        </div>
+        {["error", "conflict"].includes(state.status) && (
+          <div className="save-actions">
+            {state.status !== "conflict" && (
+              <button onClick={() => void store.flush()}>Retry save</button>
+            )}
+            <button onClick={exportCurrent}>Export current edits</button>
+            {state.status === "conflict" && (
+              <button
+                onClick={() => {
+                  if (
+                    confirm(
+                      "Load the saved version and discard this tab’s edits? Export them first.",
+                    )
+                  )
+                    store.loadRemote();
+                }}
+              >
+                Load saved version
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+      {(pwa.waiting || (pwa.changed && !pwa.offline)) && (
+        <div className="update-banner">
+          <p>An app update is ready. Save and reload to use it.</p>
+          <button disabled={updating} onClick={() => void update()}>
+            {updating ? "Updating…" : "Save & update"}
+          </button>
+        </div>
+      )}
+      {error && (
+        <div className="error-banner" role="alert">
+          <p>{error}</p>
+          <button onClick={() => setError("")} aria-label="Dismiss error">
+            ×
+          </button>
+        </div>
+      )}
+      <main id="main" className="content" tabIndex={-1}>
+        {active && current.tab !== "workout" && (
+          <button className="resume-banner" onClick={() => navigate("workout")}>
+            Resume {active.name} <span>→</span>
+          </button>
+        )}
+        {data.correction && current.tab !== "history" && (
+          <button className="resume-banner" onClick={() => navigate("history")}>
+            Resume history correction <span>→</span>
+          </button>
+        )}
+        {current.tab === "workout" && (
+          <WorkoutPage
+            data={data}
+            act={act}
+            undo={store.undo}
+            canUndo={state.canUndo}
+          />
+        )}
+        {current.tab === "routines" && (
+          <RoutinesPage
+            data={data}
+            act={act}
+            selected={current.id}
+            select={(id) => navigate("routines", id)}
+          />
+        )}
+        {current.tab === "history" && (
+          <HistoryPage
+            undo={store.undo}
+            canUndo={state.canUndo}
+            data={data}
+            act={act}
+            selected={current.id}
+            select={(id) => navigate("history", id)}
+            toWorkout={() => navigate("workout")}
+          />
+        )}
+        {current.tab === "settings" && (
+          <SettingsPage
+            data={data}
+            act={act}
+            store={store}
+            offline={pwa.offline}
+          />
+        )}
+        {state.canUndo &&
+          !(active && current.tab === "workout") &&
+          !(data.correction && current.tab === "history") && (
+            <div className="undo-bar">
+              <span>Last change can be undone</span>
+              <button onClick={store.undo}>Undo</button>
+            </div>
+          )}
+      </main>
+      <BottomNav active={current.tab} navigate={navigate} />
+    </div>
+  );
+}

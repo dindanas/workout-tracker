@@ -1,10 +1,25 @@
 {
-  "name": "Workout Tracker",
+  "id": "/workout-tracker/",
+  "name": "Workout — Personal Strength Log",
   "short_name": "Workout",
-  "description": "A private, offline-first workout log.",
+  "description": "A focused, device-local strength training log.",
   "start_url": "./",
+  "scope": "./",
   "display": "standalone",
-  "background_color": "#f4f5f7",
-  "theme_color": "#1c4cfd",
-  "icons": [{ "src": "./icons/icon-180.svg", "sizes": "180x180", "type": "image/svg+xml", "purpose": "any" }, { "src": "./icons/icon-512.svg", "sizes": "512x512", "type": "image/svg+xml", "purpose": "any maskable" }]
+  "background_color": "#f4f3ee",
+  "theme_color": "#203e36",
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
 }

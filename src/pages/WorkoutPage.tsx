@@ -1,8 +1,103 @@
-import { useMemo, useState } from "react"; import { ScreenHeader } from "../components/ScreenHeader"; import type { Session, SetEntry, Template } from "../models/types";
-const today = () => new Date().toISOString().slice(0, 10);
-export const WorkoutPage = ({ templates, sessions, activeSession, onStart, onAddSet, onUpdateSet, onAddCustomExercise, onToggleExerciseSkipped, onFinish }: { templates: Template[]; sessions: Session[]; activeSession: Session | null; onStart: (id: string, date: string) => void; onAddSet: (id: string, exerciseId: string) => void; onUpdateSet: (id: string, exerciseId: string, setId: string, changes: Partial<SetEntry>) => void; onAddCustomExercise: (id: string, name: string) => void; onToggleExerciseSkipped: (id: string, exerciseId: string) => void; onFinish: (id: string) => void }) => {
- const [templateId, setTemplateId] = useState(templates[0]?.id ?? ""); const [date, setDate] = useState(today()); const [customName, setCustomName] = useState(""); const [selection, setSelection] = useState(""); const names = useMemo(() => Array.from(new Set([...templates.flatMap((t) => t.exercises.map((e) => e.name)), ...sessions.flatMap((s) => s.exercises.map((e) => e.name))])).sort(), [templates, sessions]); const lastSets = useMemo(() => { const data = new Map<string, SetEntry[]>(); sessions.filter((s) => s.finishedAt).forEach((s) => s.exercises.forEach((e) => { if (!e.isSkipped) data.set(e.name, e.sets); })); return data; }, [sessions]);
- if (!activeSession) return <section className="page"><ScreenHeader title="Start Workout" subtitle="Pick the workout and date." /><div className="card stack"><label>Workout template<select value={templateId} onChange={(event) => setTemplateId(event.target.value)}>{templates.map((template) => <option key={template.id} value={template.id}>{template.name}</option>)}</select></label><label>Workout date<input type="date" value={date} onChange={(event) => setDate(event.target.value)} /></label><button className="primary-button" type="button" disabled={!templateId} onClick={() => onStart(templateId, date || today())}>Start workout</button></div></section>;
- const template = templates.find((item) => item.id === activeSession.templateId); const addCustom = () => { const name = selection || customName.trim(); if (!name) return; onAddCustomExercise(activeSession.id, name); setSelection(""); setCustomName(""); };
- return <section className="page"><ScreenHeader title={template?.name ?? activeSession.templateName} subtitle={`Workout date: ${activeSession.sessionDate} · saved automatically`} action={<button className="ghost-button" type="button" onClick={() => onFinish(activeSession.id)}>Finish</button>} /><div className="card stack"><label>Add exercise from history<select value={selection} onChange={(event) => setSelection(event.target.value)}><option value="">Select an exercise</option>{names.map((name) => <option key={name} value={name}>{name}</option>)}</select></label><label>Or add a new exercise<input placeholder="New exercise name" value={customName} onChange={(event) => setCustomName(event.target.value)} /></label><button className="primary-button" type="button" onClick={addCustom}>+ Add exercise</button></div><div className="stack">{activeSession.exercises.map((exercise) => <div key={exercise.id} className={`card ${exercise.isSkipped ? "card--skipped" : ""}`}><div className="card__header"><div><h2>{exercise.name || "Exercise"}</h2>{exercise.isSkipped && <p className="muted">Skipped for this session</p>}</div><div className="chip-group"><button className="ghost-button" type="button" disabled={exercise.isSkipped} onClick={() => onAddSet(activeSession.id, exercise.exerciseId)}>+ Add set</button><button className="text-button" type="button" onClick={() => onToggleExerciseSkipped(activeSession.id, exercise.exerciseId)}>{exercise.isSkipped ? "Undo skip" : "Skip"}</button></div></div>{!exercise.isSkipped && <div className="set-grid">{exercise.sets.map((set, index) => { const last = lastSets.get(exercise.name)?.[index]; return <div key={set.id} className="set-row"><span className="set-row__index">Set {index + 1}</span><label>Weight (kg)<input inputMode="decimal" placeholder={last?.weight || "kg"} value={set.weight} onChange={(event) => onUpdateSet(activeSession.id, exercise.exerciseId, set.id, { weight: event.target.value })} /></label><label>Reps<input inputMode="numeric" placeholder={last?.reps || "reps"} value={set.reps} onChange={(event) => onUpdateSet(activeSession.id, exercise.exerciseId, set.id, { reps: event.target.value })} /></label><label>Note<input placeholder={last?.note || "optional"} value={set.note} onChange={(event) => onUpdateSet(activeSession.id, exercise.exerciseId, set.id, { note: event.target.value })} /></label></div>; })}</div>}</div>)}</div></section>;
-};
+import { Icon } from "../components/Icon";
+import { useState } from "react";
+import { localDay, type Data } from "../domain/model";
+import { activeSession } from "../domain/selectors";
+import type { Action } from "../domain/transitions";
+import { Header } from "../components/Controls";
+import { SessionEditor } from "../components/SessionEditor";
+export function WorkoutPage({
+  data,
+  act,
+  undo,
+  canUndo,
+}: {
+  data: Data;
+  act: (a: Action) => boolean;
+  undo: () => void;
+  canUndo: boolean;
+}) {
+  const active = activeSession(data);
+  const [day, setDay] = useState(localDay());
+  return (
+    <section className="page">
+      <Header
+        title={active ? "Your workout" : "Ready when you are."}
+        detail={
+          active
+            ? "One set at a time."
+            : "A little stronger, one session at a time."
+        }
+      />
+      {active ? (
+        <SessionEditor
+          key={active.id}
+          data={data}
+          session={active}
+          act={act}
+          undo={undo}
+          canUndo={canUndo}
+        />
+      ) : (
+        <>
+          <div className="start-intro">
+            <span className="big-mark" aria-hidden="true">
+              <Icon name="arrow" />
+            </span>
+            <div>
+              <p className="eyebrow">TODAY’S WORK</p>
+              <h2>Choose a starting point</h2>
+              <p>Your previous numbers will be beside every set.</p>
+            </div>
+          </div>
+          <label className="date-field">
+            Workout day
+            <input
+              type="date"
+              required
+              value={day}
+              onChange={(e) => setDay(e.target.value)}
+            />
+          </label>
+          <div className="routine-grid">
+            {data.routines.map((r, index) => (
+              <article className="routine-card" key={r.id}>
+                <div className="routine-number">
+                  {String(index + 1).padStart(2, "0")}
+                  <span aria-hidden="true">
+                    <Icon name="arrow" />
+                  </span>
+                </div>
+                <h2>{r.name}</h2>
+                <p>
+                  {r.items
+                    .map(
+                      (item) =>
+                        data.exercises.find((e) => e.id === item.exerciseId)!
+                          .name,
+                    )
+                    .join(" · ") || "Make it yours in Routines"}
+                </p>
+                <button
+                  className="primary"
+                  onClick={() => act({ type: "start", routineId: r.id, day })}
+                >
+                  Start {r.name}
+                </button>
+              </article>
+            ))}
+          </div>
+          <button
+            className="empty-start"
+            onClick={() => act({ type: "start", day })}
+          >
+            <span>+ Start empty</span>
+            <small>Build your workout as you go</small>
+          </button>
+          <p className="fine-print">
+            No fake history. Your log starts with your first completed workout.
+          </p>
+        </>
+      )}
+    </section>
+  );
+}
