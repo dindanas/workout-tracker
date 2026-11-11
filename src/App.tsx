@@ -1,3 +1,4 @@
+import { FloatingRest } from "./components/FloatingRest";
 import { useEffect, useState } from "react";
 import { BottomNav, type Tab } from "./components/BottomNav";
 import { Header } from "./components/Controls";
@@ -223,6 +224,7 @@ export function App() {
             </div>
           )}
       </main>
+      <FloatingRest data={data} act={act} />
       <BottomNav active={current.tab} navigate={navigate} />
     </div>
   );

@@ -134,7 +134,12 @@ export function ExercisePicker({
       </div>
       <button
         className="primary"
-        disabled={!query.trim()}
+        disabled={
+          !query.trim() ||
+          data.exercises.some(
+            (e) => e.name.trim().toLowerCase() === query.trim().toLowerCase(),
+          )
+        }
         onClick={() => {
           add(undefined, query);
           close();

@@ -1,3 +1,4 @@
+import { ExerciseLibrary } from "../components/Insights";
 import { useState } from "react";
 import type { Data } from "../domain/model";
 import { move, type Action } from "../domain/transitions";
@@ -85,6 +86,7 @@ export function RoutinesPage({
             </button>
           }
         />
+        <ExerciseLibrary data={data} act={act} />
         <div className="stack">
           {data.routines.map((r, index) => (
             <article className="card routine-list-item" key={r.id}>

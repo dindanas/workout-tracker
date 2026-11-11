@@ -1,3 +1,4 @@
+import { VolumeOverview } from "../components/Insights";
 import { Icon } from "../components/Icon";
 import { useState } from "react";
 import { localDay, type Data } from "../domain/model";
@@ -28,6 +29,7 @@ export function WorkoutPage({
             : "A little stronger, one session at a time."
         }
       />
+      <VolumeOverview data={data} act={act} compact />
       {active ? (
         <SessionEditor
           key={active.id}

@@ -47,7 +47,7 @@ The browser suite runs a fixture server on port 4173, makes another real build, 
 - `src/storage/storage.ts`: one coherent state owner and a small adapter. A single JSON envelope makes each localStorage replacement atomic. Writes are debounced 180 ms; typing updates memory immediately. Web Locks serialize cross-tab writes and exact expected-envelope checks prevent stale overwrites. Revisions/writer IDs identify writes. Persistence runs outside React updater functions. Undo keeps the last 20 transitions in memory; it is not a backup and does not survive reopening.
 - `src/state/AppState.tsx`: React subscription and visibility/unload hooks. Hash navigation supports browser Back; active work is independent of the selected screen.
 
-The new schema is version 2 at `workout-tracker/v2`. Per this release's no-existing-data scope there is no version-1 migration. The old `workout-tracker/state-v1` key is left alone. Future unsupported versions at the current key are blocked for recovery rather than overwritten. Backups are an explicitly identified format with a versioned data payload.
+The current payload is version 3, stored at the existing `workout-tracker/v2` key. Validated version-2 data and backups migrate without replacing IDs or training records. Unknown versions/corrupt content still block for recovery. New sessions snapshot muscle assignments; changing exercise defaults never silently rewrites history. See [V3 features, migration and review instructions](docs/v3-review.md). Version-1 storage remains untouched and unsupported, as in V2.
 
 ## Offline and updates
 
@@ -61,7 +61,7 @@ Rest uses a persisted end timestamp and catches up after backgrounding/reload. T
 
 ## Deployment and iPhone
 
-The PR Check workflow gates lint, types, tests, production build and browser tests. The deployment workflow runs the same checks before uploading `dist` and deploying GitHub Pages. Configure Settings → Pages → GitHub Actions; repository branch protection can require the Check job. Publishing requires an authorized merge to `main` or authorized manual workflow run. This implementation has not been merged or deployed.
+The PR Check workflow gates lint, types, tests, production build and browser tests. The deployment workflow runs the same checks before uploading `dist` and deploying GitHub Pages. Configure Settings → Pages → GitHub Actions; repository branch protection can require the Check job. Publishing requires an authorized merge to `main` or authorized manual workflow run. V3 has not been merged or deployed.
 
 On iPhone, open the deployed URL in Safari → Share → Add to Home Screen. Open online once and wait for “Offline ready.” A 180px PNG Apple touch icon and 192/512px install icons are provided. Regenerate them with `python3 scripts/icons.py`.
 

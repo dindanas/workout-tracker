@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { compatibleDataSchema } from "../domain/migration";
 import {
   dataSchema,
   initialData,
@@ -11,12 +12,12 @@ export const STORAGE_KEY = "workout-tracker/v2";
 const envelopeSchema = z.strictObject({
   revision: z.number().int().nonnegative(),
   writer: z.string(),
-  data: dataSchema,
+  data: compatibleDataSchema,
 });
 const backupSchema = z.strictObject({
   format: z.literal("workout-tracker-backup"),
   exportedAt: z.iso.datetime(),
-  data: dataSchema,
+  data: compatibleDataSchema,
 });
 export function exportBackup(data: Data) {
   return JSON.stringify(

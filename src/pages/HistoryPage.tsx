@@ -1,3 +1,4 @@
+import { VolumeOverview, ExerciseTrend } from "../components/Insights";
 import { Icon } from "../components/Icon";
 import { useState } from "react";
 import type { Data } from "../domain/model";
@@ -139,6 +140,7 @@ export function HistoryPage({
   return (
     <section className="page">
       <Header title="History" detail="The work you put in, kept in order." />
+      <VolumeOverview data={data} act={act} compact />
       <label>
         Recent performance by exercise
         <select
@@ -159,6 +161,7 @@ export function HistoryPage({
             ))}
         </select>
       </label>
+      {exerciseId && <ExerciseTrend data={data} exerciseId={exerciseId} />}
       <p className="fine-print">
         Ordered by workout day, then start time. Backdated workouts belong to
         their workout day.
