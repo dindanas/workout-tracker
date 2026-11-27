@@ -1,4 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  replacementOptions,
+  normalizeExerciseName,
+} from "../domain/replacements";
 import type { Data } from "../domain/model";
 export function Header({
   title,
@@ -91,22 +95,38 @@ export function ExercisePicker({
   data,
   add,
   close,
+  replacing,
 }: {
+  replacing?: { exerciseId: string; name: string };
   data: Data;
   add: (exerciseId?: string, name?: string) => void;
   close: () => void;
 }) {
   const ref = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
-  const options = data.exercises.filter((e) =>
-    e.name.toLowerCase().includes(query.toLowerCase()),
+  const options = (
+    replacing
+      ? replacementOptions(data, replacing)
+      : data.exercises.map((e) => ({ ...e, suggested: false }))
+  ).filter((e) =>
+    normalizeExerciseName(e.name).includes(normalizeExerciseName(query)),
   );
   return (
-    <Dialog title="Add an exercise" close={close}>
+    <Dialog
+      title={replacing ? `Replace ${replacing.name}` : "Add an exercise"}
+      close={close}
+    >
       <p>
         Reuse an exercise to keep its performance history. A new exercise has
         its own identity, even with the same name.
       </p>
+      {replacing && (
+        <p>
+          Related exercises appear first. Replacing clears this exercise’s
+          current sets and uses the replacement’s previous values. Undo restores
+          the original. Your routine stays unchanged.
+        </p>
+      )}
       <label>
         Search or new exercise name
         <input
@@ -120,15 +140,21 @@ export function ExercisePicker({
       <div className="picker-list">
         {options.map((e) => (
           <button
-            key={e.id}
+            key={e.id ?? e.name}
             className="list-button"
             onClick={() => {
-              add(e.id);
+              add(e.id, e.name);
               close();
             }}
           >
             <span>{e.name}</span>
-            <small>Reuse · {e.id.slice(0, 6)}</small>
+            <small>
+              {e.suggested
+                ? "Suggested · same muscle group"
+                : e.id
+                  ? `Reuse · ${e.id.slice(0, 6)}`
+                  : "New exercise"}
+            </small>
           </button>
         ))}
       </div>

@@ -2,7 +2,7 @@
 
 A focused strength-training tracker for your phone. React, TypeScript and Vite; static GitHub Pages hosting; no account or server. Four destinations: Workout, Routines, History, Settings.
 
-Start a routine or an empty workout, enter kg/reps, mark a set done, rest, and continue. Previous results are labelled suggestions; copying them never completes a set. Finish reviews completed work and explicitly leaves unfinished sets out of history. History supports correction, deletion, repeating, and recent performance by exercise. Corrections are saved drafts until committed; the original workout stays intact meanwhile.
+Start a routine or an empty workout, enter kg/reps, mark a set done, rest, and continue. New sets default to the matching previous set’s weight and reps; only tapping Done completes a set. Adding an exercise starts with three sets. Swipe left on an active exercise to reveal Remove, or use Options → Replace exercise for related alternatives first. Changes to an active workout leave its routine unchanged, and Undo restores removed or replaced exercises. Finish reviews completed work and explicitly leaves unfinished sets out of history. History supports correction, deletion, repeating, and recent performance by exercise. Corrections are saved drafts until committed; the original workout stays intact meanwhile.
 
 ## Local data and backups
 
@@ -61,7 +61,7 @@ Rest uses a persisted end timestamp and catches up after backgrounding/reload. T
 
 ## Deployment and iPhone
 
-The PR Check workflow gates lint, types, tests, production build and browser tests. The deployment workflow runs the same checks before uploading `dist` and deploying GitHub Pages. Configure Settings → Pages → GitHub Actions; repository branch protection can require the Check job. Publishing requires an authorized merge to `main` or authorized manual workflow run. This implementation has not been merged or deployed.
+The PR Check workflow gates lint, types, tests, production build and browser tests. The deployment workflow runs the same checks before uploading `dist` and deploying GitHub Pages. Configure Settings → Pages → GitHub Actions; repository branch protection can require the Check job. Publishing runs automatically after a merge to `main`, once lint, types, unit tests, the production build and browser tests pass.
 
 On iPhone, open the deployed URL in Safari → Share → Add to Home Screen. Open online once and wait for “Offline ready.” A 180px PNG Apple touch icon and 192/512px install icons are provided. Regenerate them with `python3 scripts/icons.py`.
 

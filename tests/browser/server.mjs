@@ -17,7 +17,10 @@ const buildB = join(temp, "build-b");
 execFileSync(
   process.execPath,
   ["node_modules/vite/bin/vite.js", "build", "--outDir", buildB],
-  { env: { ...process.env, BUILD_ID: "browser-build-b" }, stdio: "pipe" },
+  {
+    env: { ...process.env, BUILD_ID: "browser-build-b" },
+    stdio: ["ignore", "pipe", "pipe"],
+  },
 );
 const legacySource = join(temp, "legacy-source");
 const baseline = "6904656b27dfcb95b9ced756e51ec9d6369d044b";
@@ -35,14 +38,19 @@ const files = execFileSync(
     "vite.config.ts",
     "package.json",
   ],
-  { encoding: "utf8" },
+  { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] },
 )
   .trim()
   .split("\n");
 for (const file of files) {
   const target = join(legacySource, file);
   mkdirSync(resolve(target, ".."), { recursive: true });
-  writeFileSync(target, execFileSync("git", ["show", `${baseline}:${file}`]));
+  writeFileSync(
+    target,
+    execFileSync("git", ["show", `${baseline}:${file}`], {
+      stdio: ["ignore", "pipe", "pipe"],
+    }),
+  );
 }
 symlinkSync(
   join(root, "node_modules"),
@@ -59,7 +67,10 @@ execFileSync(
     "--outDir",
     legacy,
   ],
-  { env: { ...process.env, GITHUB_ACTIONS: "true" }, stdio: "pipe" },
+  {
+    env: { ...process.env, GITHUB_ACTIONS: "true" },
+    stdio: ["ignore", "pipe", "pipe"],
+  },
 );
 const modes = { a: join(root, "dist"), b: buildB, legacy };
 let mode = "a";

@@ -95,23 +95,44 @@ test("daily mobile flow, correction, repeat, backup restore and invalid import",
       name: "Bench press, exercise 1, set 1 weight in kg",
       exact: true,
     }),
-  ).toHaveValue("");
-  await page.getByText("Notes & set options", { exact: true }).click();
-  await page
-    .getByRole("button", { name: "Copy previous to set 1", exact: true })
-    .click();
+  ).toHaveValue("70");
+  const weight = page.getByRole("textbox", {
+    name: "Bench press, exercise 1, set 1 weight in kg",
+    exact: true,
+  });
+  const reps = page.getByRole("textbox", {
+    name: "Bench press, exercise 1, set 1 reps",
+    exact: true,
+  });
+  const done = page.getByRole("button", {
+    name: "Complete Bench press, exercise 1, set 1",
+    exact: true,
+  });
+  await expect(reps).toHaveValue("10");
+  await expect(done).toHaveAttribute("aria-pressed", "false");
+  await expect(page.locator(".set-block").first()).not.toHaveClass(
+    /is-complete/,
+  );
+  await saved(page);
+  await page.reload();
+  await expect(weight).toHaveValue("70");
+  await expect(reps).toHaveValue("10");
+  await done.click();
+  await expect(page.locator(".set-block").first()).toHaveClass(/is-complete/);
+  await saved(page);
+  await page.reload();
   await expect(
     page.getByRole("button", {
-      name: "Complete Bench press, exercise 1, set 1",
+      name: "Uncomplete Bench press, exercise 1, set 1",
       exact: true,
     }),
-  ).toHaveAttribute("aria-pressed", "false");
-  await page
-    .getByRole("button", {
-      name: "Complete Bench press, exercise 1, set 1",
-      exact: true,
-    })
-    .click();
+  ).toHaveAttribute("aria-pressed", "true");
+  await weight.fill("");
+  await done.click();
+  await expect(page.getByRole("alert")).toContainText("Enter a weight");
+  await expect(weight).toHaveValue("");
+  await weight.fill("75");
+  await done.click();
   await finish(page);
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   const download = page.waitForEvent("download");
@@ -555,4 +576,82 @@ test("unreadable stored data stays intact on the recovery screen", async ({
   expect(
     await page.evaluate(() => localStorage.getItem("workout-tracker/v2")),
   ).toBe("{broken-log");
+});
+
+test("active exercises add three sets, replace with related choices, swipe/remove and undo", async ({
+  page,
+}) => {
+  await page.goto(base);
+  await start(page);
+  const bench = page.getByRole("region", {
+    name: "Bench press, exercise 1",
+    exact: true,
+  });
+  await bench.getByLabel("Options for Bench press, exercise 1").click();
+  await bench
+    .getByRole("button", { name: "Replace exercise", exact: true })
+    .click();
+  const picker = page.getByRole("dialog");
+  await expect(picker.locator(".list-button").first()).toContainText(
+    "Suggested",
+  );
+  await picker.getByRole("button", { name: /Dumbbell chest press/ }).click();
+  const replacement = page.getByRole("region", {
+    name: "Dumbbell chest press, exercise 1",
+    exact: true,
+  });
+  await expect(replacement.locator(".set-row")).toHaveCount(3);
+  await expect(replacement.locator(".set-row input").first()).toHaveValue("");
+  await page.getByRole("button", { name: "Undo last change" }).click();
+  await expect(bench).toBeVisible();
+  await page
+    .getByRole("button", { name: "+ Add exercise", exact: true })
+    .click();
+  await page.getByLabel("Search or new exercise name").fill("Face pulls");
+  await page
+    .getByRole("button", { name: "Create “Face pulls”", exact: true })
+    .click();
+  const face = page.getByRole("region", {
+    name: "Face pulls, exercise 4",
+    exact: true,
+  });
+  await expect(face.locator(".set-row")).toHaveCount(3);
+  await face.getByLabel("Options for Face pulls, exercise 4").click();
+  await face
+    .getByRole("button", { name: "Replace exercise", exact: true })
+    .click();
+  await expect(
+    picker.getByRole("button", { name: /Rear delt dumbbell row/ }),
+  ).toContainText("Suggested");
+  await picker.getByRole("button", { name: /Rear delt dumbbell row/ }).click();
+  const rear = page.getByRole("region", {
+    name: "Rear delt dumbbell row, exercise 4",
+    exact: true,
+  });
+  await rear.scrollIntoViewIfNeeded();
+  const box = await rear.getByRole("heading").boundingBox();
+  await page.mouse.move(box!.x + 180, box!.y + 10);
+  await page.mouse.down();
+  await page.mouse.move(box!.x + 40, box!.y + 10, { steps: 10 });
+  await page.mouse.up();
+  await page
+    .getByRole("button", {
+      name: "Remove Rear delt dumbbell row from workout",
+      exact: true,
+    })
+    .click();
+  await expect(page.locator(".exercise-card")).toHaveCount(3);
+  await page.getByRole("button", { name: "Undo last change" }).click();
+  await expect(rear).toBeVisible();
+  await saved(page);
+  await page.reload();
+  await expect(rear.locator(".set-row")).toHaveCount(3);
+  await page.getByRole("button", { name: "Routines", exact: true }).click();
+  await page.getByRole("button", { name: "Edit Push", exact: true }).click();
+  await expect(page.getByLabel("Default sets for Bench press")).toHaveValue(
+    "3",
+  );
+  await expect(
+    page.getByText("Rear delt dumbbell row", { exact: true }),
+  ).toHaveCount(0);
 });

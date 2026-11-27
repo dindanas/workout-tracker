@@ -141,7 +141,7 @@ describe("lifecycle and identity", () => {
     expect(s.exercises[0].routineItemId).toBe(data.routines[0].items[0].id);
     expect(s.exercises[0].sets[0].id).not.toBe(s.exercises[0].sets[1].id);
   });
-  it("finishes only performed work, rejects duplicate finish, repeats blank", () => {
+  it("finishes only performed work, rejects duplicate finish, repeats with defaults", () => {
     const data = finished(log(started()));
     const s = history(data)[0];
     expect(completedSets(s)).toHaveLength(1);
@@ -149,8 +149,8 @@ describe("lifecycle and identity", () => {
     expect(() => transition(data, { type: "finish", id: s.id })).toThrow();
     const repeat = transition(data, { type: "start", repeatId: s.id });
     expect(activeSession(repeat)!.exercises[0].sets[0]).toMatchObject({
-      weight: "",
-      reps: "",
+      weight: "60",
+      reps: "8",
       completedAt: null,
     });
   });
@@ -317,5 +317,173 @@ describe("local calendar days", () => {
     } finally {
       process.env.TZ = previous;
     }
+  });
+});
+
+describe("editable defaults and active exercise changes", () => {
+  it("prefills routine values, including zero, but counts only Done sets", () => {
+    let data = started(finished(log(started(), "0", "12")), "2026-06-11");
+    const s = activeSession(data)!;
+    expect(s.exercises[0].sets[0]).toMatchObject({
+      weight: "0",
+      reps: "12",
+      note: "",
+      completedAt: null,
+    });
+    expect(s.exercises[0].sets[1]).toMatchObject({ weight: "", reps: "" });
+    expect(completedSets(s)).toHaveLength(0);
+    expect(() => finished(data)).toThrow();
+    data = transition(data, {
+      type: "complete",
+      sessionId: s.id,
+      exerciseId: s.exercises[0].id,
+      setId: s.exercises[0].sets[0].id,
+    });
+    expect(completedSets(history(finished(data))[0])[0]).toMatchObject({
+      weight: "0",
+      reps: "12",
+    });
+  });
+  it("preserves deliberate clearing and manual overrides", () => {
+    let data = started(finished(log(started())), "2026-06-11");
+    const s = activeSession(data)!;
+    data = transition(data, {
+      type: "session",
+      id: s.id,
+      change: (draft) => {
+        draft.exercises[0].sets[0].weight = "";
+      },
+    });
+    expect(() =>
+      transition(data, {
+        type: "complete",
+        sessionId: s.id,
+        exerciseId: s.exercises[0].id,
+        setId: s.exercises[0].sets[0].id,
+      }),
+    ).toThrow();
+    data = log(data, "65.5", "9");
+    expect(completedSets(activeSession(data)!)[0]).toMatchObject({
+      weight: "65.5",
+      reps: "9",
+    });
+  });
+  it("uses prior values when backdated, and latest values when repeating older history", () => {
+    let data = finished(log(started()));
+    const old = history(data)[0];
+    data = finished(log(started(data, "2026-06-12"), "70", "10"));
+    expect(
+      activeSession(started(data, "2026-06-11"))!.exercises[0].sets[0].weight,
+    ).toBe("60");
+    const repeated = transition(data, {
+      type: "start",
+      repeatId: old.id,
+      day: "2026-06-13",
+    });
+    expect(activeSession(repeated)!.exercises[0].sets[0]).toMatchObject({
+      weight: "70",
+      reps: "10",
+      completedAt: null,
+    });
+  });
+  it("adds three sets and prefills matching indexes, including subsequently added sets", () => {
+    let data = started();
+    const old = activeSession(data)!;
+    data = transition(data, {
+      type: "session",
+      id: old.id,
+      change: (s) => {
+        s.exercises[0].sets = Array.from({ length: 4 }, (_, i) => ({
+          ...blankSet(),
+          weight: String(60 + i),
+          reps: String(8 + i),
+          completedAt: new Date().toISOString(),
+        }));
+      },
+    });
+    data = finished(data);
+    data = transition(data, { type: "start", day: "2026-06-11" });
+    const id = activeSession(data)!.id;
+    data = transition(data, {
+      type: "add-exercise",
+      target: "session",
+      targetId: id,
+      exerciseId: data.exercises[0].id,
+    });
+    const e = activeSession(data)!.exercises[0];
+    expect(e.sets).toHaveLength(3);
+    expect(e.sets.map((s) => s.weight)).toEqual(["60", "61", "62"]);
+    data = transition(data, {
+      type: "add-set",
+      sessionId: id,
+      sessionExerciseId: e.id,
+    });
+    expect(activeSession(data)!.exercises[0].sets[3]).toMatchObject({
+      weight: "63",
+      reps: "11",
+      completedAt: null,
+    });
+    data = transition(data, {
+      type: "add-set",
+      sessionId: id,
+      sessionExerciseId: e.id,
+    });
+    expect(activeSession(data)!.exercises[0].sets[4]).toMatchObject({
+      weight: "",
+      reps: "",
+      completedAt: null,
+    });
+  });
+  it("replaces in place with the replacement's history, never copies performed sets or changes a routine", () => {
+    let data = started();
+    let s = activeSession(data)!;
+    data = transition(data, {
+      type: "session",
+      id: s.id,
+      change: (s) => {
+        Object.assign(s.exercises[1].sets[0], {
+          weight: "30",
+          reps: "12",
+          completedAt: new Date().toISOString(),
+          note: "Old note",
+        });
+      },
+    });
+    data = finished(data);
+    const originalHistory = history(data);
+    data = started(data, "2026-06-11");
+    data = log(data);
+    s = activeSession(data)!;
+    const routines = structuredClone(data.routines);
+    data = transition(data, {
+      type: "replace-exercise",
+      sessionId: s.id,
+      sessionExerciseId: s.exercises[0].id,
+      exerciseId: data.exercises[1].id,
+    });
+    const replacement = activeSession(data)!.exercises[0];
+    expect(replacement.exerciseId).toBe(data.exercises[1].id);
+    expect(replacement.sets).toHaveLength(3);
+    expect(replacement.sets[0]).toMatchObject({
+      weight: "30",
+      reps: "12",
+      completedAt: null,
+      note: "",
+    });
+    expect(replacement.routineItemId).toBeNull();
+    expect(data.routines).toEqual(routines);
+    expect(history(data)).toEqual(originalHistory);
+    expect(data.timer).toBeNull();
+    data = transition(data, {
+      type: "replace-exercise",
+      sessionId: s.id,
+      sessionExerciseId: replacement.id,
+      name: "Rear delt dumbbell row",
+    });
+    expect(
+      activeSession(data)!.exercises[0].sets.every(
+        (set) => !set.weight && !set.reps && !set.completedAt,
+      ),
+    ).toBe(true);
   });
 });

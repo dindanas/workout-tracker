@@ -1,10 +1,5 @@
 import { useEffect, useState } from "react";
-import {
-  blankSet,
-  type Data,
-  type Session,
-  type WorkoutSet,
-} from "../domain/model";
+import { type Data, type Session, type WorkoutSet } from "../domain/model";
 import {
   completedSets,
   displayDay,
@@ -12,6 +7,7 @@ import {
   unfinishedCount,
 } from "../domain/selectors";
 import { move, type Action } from "../domain/transitions";
+import { SwipeToRemove } from "./SwipeToRemove";
 import { Confirm, Dialog, ExercisePicker } from "./Controls";
 export function SessionEditor({
   data,
@@ -29,6 +25,7 @@ export function SessionEditor({
   canUndo: boolean;
 }) {
   const [picker, setPicker] = useState(false);
+  const [replacing, setReplacing] = useState<string | null>(null);
   const [review, setReview] = useState(false);
   const [discard, setDiscard] = useState(false);
   const [rename, setRename] = useState(false);
@@ -115,225 +112,239 @@ export function SessionEditor({
           const setContext = (index: number) =>
             `${exercise.name}, exercise ${ei + 1}, set ${index + 1}`;
           return (
-            <section
+            <SwipeToRemove
               key={exercise.id}
-              className={`exercise-card ${exercise.skipped ? "skipped" : ""}`}
-              aria-label={`${exercise.name}, exercise ${ei + 1}`}
+              name={exercise.name}
+              enabled={!correction}
+              remove={() =>
+                change((s) => {
+                  s.exercises.splice(ei, 1);
+                })
+              }
             >
-              <div className="exercise-head">
-                <div>
-                  <p className="eyebrow">
-                    EXERCISE {String(ei + 1).padStart(2, "0")}
-                  </p>
-                  <h3>{exercise.name}</h3>
-                </div>
-                <details className="exercise-menu">
-                  <summary
-                    aria-label={`Options for ${exercise.name}, exercise ${ei + 1}`}
-                  >
-                    Options
-                  </summary>
-                  <div className="menu-actions">
-                    <button
-                      disabled={ei === 0}
-                      onClick={() => change((s) => move(s.exercises, ei, -1))}
+              <section
+                className={`exercise-card ${exercise.skipped ? "skipped" : ""}`}
+                aria-label={`${exercise.name}, exercise ${ei + 1}`}
+              >
+                <div className="exercise-head">
+                  <div>
+                    <p className="eyebrow">
+                      EXERCISE {String(ei + 1).padStart(2, "0")}
+                    </p>
+                    <h3>{exercise.name}</h3>
+                  </div>
+                  <details className="exercise-menu">
+                    <summary
+                      aria-label={`Options for ${exercise.name}, exercise ${ei + 1}`}
                     >
-                      Move up
-                    </button>
-                    <button
-                      disabled={ei === session.exercises.length - 1}
-                      onClick={() => change((s) => move(s.exercises, ei, 1))}
-                    >
-                      Move down
-                    </button>
-                    <button
-                      onClick={() => {
-                        if (exercise.skipped)
+                      Options
+                    </summary>
+                    <div className="menu-actions">
+                      <button
+                        disabled={ei === 0}
+                        onClick={() => change((s) => move(s.exercises, ei, -1))}
+                      >
+                        Move up
+                      </button>
+                      <button
+                        disabled={ei === session.exercises.length - 1}
+                        onClick={() => change((s) => move(s.exercises, ei, 1))}
+                      >
+                        Move down
+                      </button>
+                      <button
+                        onClick={() => {
+                          if (exercise.skipped)
+                            change((s) => {
+                              s.exercises[ei].skipped = false;
+                            });
+                          else setSkip(exercise.id);
+                        }}
+                      >
+                        {exercise.skipped ? "Unskip" : "Skip exercise"}
+                      </button>
+                      <button onClick={() => setReplacing(exercise.id)}>
+                        Replace exercise
+                      </button>
+                      <button
+                        className="danger-text"
+                        onClick={() =>
                           change((s) => {
-                            s.exercises[ei].skipped = false;
-                          });
-                        else setSkip(exercise.id);
-                      }}
-                    >
-                      {exercise.skipped ? "Unskip" : "Skip exercise"}
-                    </button>
+                            s.exercises.splice(ei, 1);
+                          })
+                        }
+                      >
+                        Remove exercise
+                      </button>
+                    </div>
+                  </details>
+                </div>
+                {exercise.skipped ? (
+                  <p className="skip-message">
+                    Skipped for this workout.{" "}
                     <button
-                      className="danger-text"
+                      className="quiet"
                       onClick={() =>
                         change((s) => {
-                          s.exercises.splice(ei, 1);
+                          s.exercises[ei].skipped = false;
                         })
                       }
                     >
-                      Remove exercise
+                      Unskip
                     </button>
-                  </div>
-                </details>
-              </div>
-              {exercise.skipped ? (
-                <p className="skip-message">
-                  Skipped for this workout.{" "}
-                  <button
-                    className="quiet"
-                    onClick={() =>
-                      change((s) => {
-                        s.exercises[ei].skipped = false;
-                      })
-                    }
-                  >
-                    Unskip
-                  </button>
-                </p>
-              ) : (
-                <>
-                  <p className="previous-caption">
-                    {previous
-                      ? `Previous · ${displayDay(previous.session.day)}`
-                      : "No previous completed sets for this exercise"}
                   </p>
-                  <div className="set-head" aria-hidden="true">
-                    <span>SET</span>
-                    <span>PREVIOUS</span>
-                    <span>KG</span>
-                    <span>REPS</span>
-                    <span>DONE</span>
-                  </div>
-                  {exercise.sets.map((set, si) => {
-                    const prev = previous?.sets[si];
-                    return (
-                      <div
-                        key={set.id}
-                        className={`set-block ${set.completedAt ? "is-complete" : ""}`}
-                      >
-                        <div className="set-row">
-                          <span className="set-number">{si + 1}</span>
-                          <span className="previous-value">
-                            {prev ? (
-                              <>
-                                {prev.weight}
-                                <span> × {prev.reps}</span>
-                              </>
-                            ) : (
-                              "—"
-                            )}
-                          </span>
-                          <input
-                            aria-label={`${setContext(si)} weight in kg`}
-                            inputMode="decimal"
-                            maxLength={20}
-                            placeholder={prev?.weight ?? "0"}
-                            value={set.weight}
-                            onChange={(e) =>
-                              updateSet(ei, si, {
-                                weight: e.target.value,
-                                completedAt: null,
-                              })
-                            }
-                          />
-                          <input
-                            aria-label={`${setContext(si)} reps`}
-                            inputMode="numeric"
-                            maxLength={20}
-                            placeholder={prev?.reps ?? "—"}
-                            value={set.reps}
-                            onChange={(e) =>
-                              updateSet(ei, si, {
-                                reps: e.target.value,
-                                completedAt: null,
-                              })
-                            }
-                          />
-                          <button
-                            className="complete-button"
-                            aria-pressed={!!set.completedAt}
-                            aria-label={`${set.completedAt ? "Uncomplete" : "Complete"} ${setContext(si)}`}
-                            onClick={() =>
-                              act({
-                                type: "complete",
-                                sessionId: session.id,
-                                exerciseId: exercise.id,
-                                setId: set.id,
-                              })
-                            }
-                          >
-                            {set.completedAt ? (
-                              "✓"
-                            ) : (
-                              <span aria-hidden="true">○</span>
-                            )}
-                          </button>
-                        </div>
-                      </div>
-                    );
-                  })}
-
-                  <details className="set-details">
-                    <summary>
-                      Notes &amp; set options
-                      {exercise.sets.some((set) => set.note)
-                        ? " · notes added"
-                        : ""}
-                    </summary>
+                ) : (
+                  <>
+                    <p className="previous-caption">
+                      {previous
+                        ? `Previous · ${displayDay(previous.session.day)}`
+                        : "No previous completed sets for this exercise"}
+                    </p>
+                    <div className="set-head" aria-hidden="true">
+                      <span>SET</span>
+                      <span>PREVIOUS</span>
+                      <span>KG</span>
+                      <span>REPS</span>
+                      <span>DONE</span>
+                    </div>
                     {exercise.sets.map((set, si) => {
                       const prev = previous?.sets[si];
                       return (
-                        <div className="set-options" key={set.id}>
-                          <label>
-                            Set {si + 1} · optional note
+                        <div
+                          key={set.id}
+                          className={`set-block ${set.completedAt ? "is-complete" : ""}`}
+                        >
+                          <div className="set-row">
+                            <span className="set-number">{si + 1}</span>
+                            <span className="previous-value">
+                              {prev ? (
+                                <>
+                                  {prev.weight}
+                                  <span> × {prev.reps}</span>
+                                </>
+                              ) : (
+                                "—"
+                              )}
+                            </span>
                             <input
-                              aria-label={`${setContext(si)} note`}
-                              maxLength={500}
-                              value={set.note}
+                              aria-label={`${setContext(si)} weight in kg`}
+                              inputMode="decimal"
+                              maxLength={20}
+                              placeholder="0"
+                              value={set.weight}
                               onChange={(e) =>
-                                updateSet(ei, si, { note: e.target.value })
+                                updateSet(ei, si, {
+                                  weight: e.target.value,
+                                  completedAt: null,
+                                })
                               }
                             />
-                          </label>
-                          <div className="actions">
-                            {prev && (
-                              <button
-                                onClick={() =>
-                                  updateSet(ei, si, {
-                                    weight: prev.weight,
-                                    reps: prev.reps,
-                                    completedAt: null,
-                                  })
-                                }
-                              >
-                                Copy previous to set {si + 1}
-                              </button>
-                            )}
+                            <input
+                              aria-label={`${setContext(si)} reps`}
+                              inputMode="numeric"
+                              maxLength={20}
+                              placeholder="—"
+                              value={set.reps}
+                              onChange={(e) =>
+                                updateSet(ei, si, {
+                                  reps: e.target.value,
+                                  completedAt: null,
+                                })
+                              }
+                            />
                             <button
-                              className="danger-text"
-                              aria-label={`Remove ${setContext(si)}`}
+                              className="complete-button"
+                              aria-pressed={!!set.completedAt}
+                              aria-label={`${set.completedAt ? "Uncomplete" : "Complete"} ${setContext(si)}`}
                               onClick={() =>
-                                change((s) => {
-                                  s.exercises[ei].sets.splice(si, 1);
+                                act({
+                                  type: "complete",
+                                  sessionId: session.id,
+                                  exerciseId: exercise.id,
+                                  setId: set.id,
                                 })
                               }
                             >
-                              Remove set {si + 1}
+                              {set.completedAt ? (
+                                "✓"
+                              ) : (
+                                <span aria-hidden="true">○</span>
+                              )}
                             </button>
                           </div>
                         </div>
                       );
                     })}
-                  </details>
-                  <button
-                    className="add-set"
-                    disabled={exercise.sets.length >= 100}
-                    onClick={() => {
-                      const set = blankSet();
-                      change((s) => {
-                        s.exercises[ei].sets.push(set);
-                      });
-                    }}
-                  >
-                    + Add set<span>{exercise.name}</span>
-                  </button>
-                </>
-              )}
-            </section>
+
+                    <details className="set-details">
+                      <summary>
+                        Notes &amp; set options
+                        {exercise.sets.some((set) => set.note)
+                          ? " · notes added"
+                          : ""}
+                      </summary>
+                      {exercise.sets.map((set, si) => {
+                        const prev = previous?.sets[si];
+                        return (
+                          <div className="set-options" key={set.id}>
+                            <label>
+                              Set {si + 1} · optional note
+                              <input
+                                aria-label={`${setContext(si)} note`}
+                                maxLength={500}
+                                value={set.note}
+                                onChange={(e) =>
+                                  updateSet(ei, si, { note: e.target.value })
+                                }
+                              />
+                            </label>
+                            <div className="actions">
+                              {prev && (
+                                <button
+                                  onClick={() =>
+                                    updateSet(ei, si, {
+                                      weight: prev.weight,
+                                      reps: prev.reps,
+                                      completedAt: null,
+                                    })
+                                  }
+                                >
+                                  Copy previous to set {si + 1}
+                                </button>
+                              )}
+                              <button
+                                className="danger-text"
+                                aria-label={`Remove ${setContext(si)}`}
+                                onClick={() =>
+                                  change((s) => {
+                                    s.exercises[ei].sets.splice(si, 1);
+                                  })
+                                }
+                              >
+                                Remove set {si + 1}
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </details>
+                    <button
+                      className="add-set"
+                      disabled={exercise.sets.length >= 100}
+                      onClick={() =>
+                        act({
+                          type: "add-set",
+                          sessionId: session.id,
+                          sessionExerciseId: exercise.id,
+                        })
+                      }
+                    >
+                      + Add set<span>{exercise.name}</span>
+                    </button>
+                  </>
+                )}
+              </section>
+            </SwipeToRemove>
           );
         })}
       </div>
@@ -358,6 +369,22 @@ export function SessionEditor({
               type: "add-exercise",
               target: "session",
               targetId: session.id,
+              exerciseId,
+              name,
+            })
+          }
+        />
+      )}
+      {replacing && session.exercises.some((e) => e.id === replacing) && (
+        <ExercisePicker
+          data={data}
+          replacing={session.exercises.find((e) => e.id === replacing)!}
+          close={() => setReplacing(null)}
+          add={(exerciseId, name) =>
+            act({
+              type: "replace-exercise",
+              sessionId: session.id,
+              sessionExerciseId: replacing,
               exerciseId,
               name,
             })

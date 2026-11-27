@@ -183,10 +183,13 @@ export type Session = z.infer<typeof sessionSchema>;
 export type Routine = z.infer<typeof routineSchema>;
 export type Data = z.infer<typeof dataSchema>;
 export const uid = () => crypto.randomUUID();
-export const blankSet = (id: string = uid()): WorkoutSet => ({
+export const blankSet = (
+  id: string = uid(),
+  previous?: Pick<WorkoutSet, "weight" | "reps">,
+): WorkoutSet => ({
   id,
-  weight: "",
-  reps: "",
+  weight: previous?.weight ?? "",
+  reps: previous?.reps ?? "",
   note: "",
   completedAt: null,
 });

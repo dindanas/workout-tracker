@@ -6,7 +6,7 @@ import {
   type Data,
   type Session,
 } from "./model";
-import { activeSession, completedSets } from "./selectors";
+import { activeSession, completedSets, previousPerformance } from "./selectors";
 export type Action =
   | { type: "start"; routineId?: string; repeatId?: string; day?: string }
   | { type: "session"; id: string; change: (s: Session) => void }
@@ -38,6 +38,14 @@ export type Action =
       exerciseId?: string;
       name?: string;
     }
+  | {
+      type: "replace-exercise";
+      sessionId: string;
+      sessionExerciseId: string;
+      exerciseId?: string;
+      name?: string;
+    }
+  | { type: "add-set"; sessionId: string; sessionExerciseId: string }
   | { type: "rename-exercise"; id: string; name: string }
   | { type: "rest"; seconds: number | null }
   | { type: "settings"; restSeconds: number };
@@ -95,7 +103,7 @@ export function transition(
                 sets: Array.from({ length: Math.max(1, e.sets.length) }, blank),
               }))
           : [];
-      data.sessions.push({
+      const started: Session = {
         id: uid(),
         name: routine?.name ?? repeat?.name ?? "Empty workout",
         routineId: routine?.id ?? null,
@@ -104,7 +112,18 @@ export function transition(
         finishedAt: null,
         status: "active",
         exercises,
-      });
+      };
+      for (const exercise of started.exercises) {
+        const previous = previousPerformance(
+          data,
+          exercise.exerciseId,
+          started,
+        );
+        exercise.sets = exercise.sets.map((set, index) =>
+          blankSet(set.id, previous?.sets[index]),
+        );
+      }
+      data.sessions.push(started);
       break;
     }
     case "session":
@@ -220,6 +239,52 @@ export function transition(
         action.name,
       );
       break;
+    case "add-set": {
+      const target = session(action.sessionId);
+      const exercise = target.exercises.find(
+        (e) => e.id === action.sessionExerciseId,
+      );
+      if (!exercise) throw new Error("Exercise no longer exists.");
+      if (exercise.sets.length >= 100)
+        throw new Error("Maximum 100 sets per exercise.");
+      const previous = previousPerformance(data, exercise.exerciseId, target);
+      exercise.sets.push(blankSet(uid(), previous?.sets[exercise.sets.length]));
+      break;
+    }
+    case "replace-exercise": {
+      const target = session(action.sessionId);
+      const index = target.exercises.findIndex(
+        (e) => e.id === action.sessionExerciseId,
+      );
+      if (index < 0) throw new Error("Exercise no longer exists.");
+      let replacement = data.exercises.find((e) => e.id === action.exerciseId);
+      if (!replacement) {
+        if (action.exerciseId) throw new Error("Unknown exercise.");
+        const name = validName(action.name ?? "");
+        replacement = data.exercises.find(
+          (e) => e.name.toLowerCase() === name.toLowerCase(),
+        );
+        if (!replacement) {
+          replacement = { id: uid(), name };
+          data.exercises.push(replacement);
+        }
+      }
+      if (replacement.id === target.exercises[index].exerciseId) break;
+      const previous = previousPerformance(data, replacement.id, target);
+      target.exercises[index] = {
+        id: uid(),
+        exerciseId: replacement.id,
+        routineItemId: null,
+        name: replacement.name,
+        skipped: false,
+        sets: Array.from(
+          { length: Math.max(1, target.exercises[index].sets.length) },
+          (_, si) => blankSet(uid(), previous?.sets[si]),
+        ),
+      };
+      if (data.timer?.sessionId === target.id) data.timer = null;
+      break;
+    }
     case "add-exercise": {
       let exercise = data.exercises.find((e) => e.id === action.exerciseId);
       if (!exercise) {
@@ -231,15 +296,20 @@ export function transition(
         data.routines
           .find((r) => r.id === action.targetId)!
           .items.push({ id: uid(), exerciseId: exercise.id, defaultSets: 3 });
-      else
-        session(action.targetId).exercises.push({
+      else {
+        const target = session(action.targetId);
+        const previous = previousPerformance(data, exercise.id, target);
+        target.exercises.push({
           id: uid(),
           exerciseId: exercise.id,
           routineItemId: null,
           name: exercise.name,
           skipped: false,
-          sets: [blank()],
+          sets: Array.from({ length: 3 }, (_, index) =>
+            blankSet(uid(), previous?.sets[index]),
+          ),
         });
+      }
       break;
     }
     case "settings":

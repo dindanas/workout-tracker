@@ -802,3 +802,19 @@ select {
 .workout-bar {
   flex-wrap: wrap;
 }
+
+.swipe-exercise {
+  position: relative;
+  min-width: 0;
+}
+.swipe-surface {
+  position: relative;
+  background: var(--paper, #fff);
+}
+.swipe-remove {
+  position: absolute;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  width: 96px;
+}
