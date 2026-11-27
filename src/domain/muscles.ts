@@ -122,9 +122,99 @@ export const library = groups.flatMap(([names, primary, secondary]) =>
 );
 export const normalizeName = (name: string) =>
   name.trim().toLowerCase().replace(/\s+/g, " ");
+// Explicit aliases preserve movement/equipment distinctions; unknown custom names stay unknown.
+const aliases: Record<string, string> = {
+  "incline bench press": "Incline barbell bench press",
+  "decline bench press": "Decline barbell bench press",
+  dips: "Parallel-bar dip",
+  "lateral raise db": "Dumbbell lateral raise",
+  "lateral raise (cable)": "Cable lateral raise",
+  "seated lateral raises": "Seated dumbbell lateral raise",
+  "lat pulldown (wide)": "Wide-grip lat pulldown",
+  "lat pulldown (neutral)": "Neutral-grip lat pulldown",
+  "face pulls": "Face pull",
+  "ab wheel": "Ab wheel rollout",
+  "biceps curl (incline)": "Incline dumbbell curl",
+  "seated incline bicep curl": "Incline dumbbell curl",
+  "one arm dumbbell row": "One-arm dumbbell row",
+  "db row": "One-arm dumbbell row",
+  "dumbbell row": "One-arm dumbbell row",
+  "rear delt (seated, dumbbell)": "Seated dumbbell reverse fly",
+  "seated db rear delt raises": "Seated dumbbell reverse fly",
+  "forearms (up) - dumbbell": "Dumbbell wrist curl",
+  "forearms (down) - barbell": "Barbell reverse wrist curl",
+  "shoulder press (machine)": "Machine shoulder press",
+  "biceps curl (cable)": "Cable curl",
+  "bench press (db)": "Dumbbell bench press",
+  "bench db press": "Dumbbell bench press",
+  "incline db press": "Incline dumbbell bench press",
+  "assisted pullup (wide)": "Wide-grip assisted pull-up",
+  "assisted pullup (neutral)": "Neutral-grip assisted pull-up",
+  "assisted pull-ups (wide)": "Wide-grip assisted pull-up",
+  "chin-ups": "Chin-up",
+  "cable chest flyes": "Cable chest fly",
+  "tricep extension (db)": "Dumbbell overhead triceps extension",
+  "seated db tricep extensions": "Seated dumbbell overhead triceps extension",
+  "tricep cable pushdown (one arm)": "Single-arm cable triceps pushdown",
+  "barbell chest press": "Barbell bench press",
+  "dumbbell chest press": "Dumbbell bench press",
+  "reverse dumbbell fly": "Bent-over dumbbell reverse fly",
+  "seated leg press": "Seated leg press",
+  "hamstring curls (machine)": "Seated leg curl",
+  "hip thrusts": "Hip thrust",
+  "back extensions": "Back extension",
+  "calf raises": "Calf raise",
+  "weighted ab crunch": "Weighted abdominal crunch",
+  "farmers walk": "Farmer’s walk",
+  "ab - db side bend": "Dumbbell side bend",
+};
+// Variant defaults share contributions without collapsing their saved identities.
+const variantBase: Record<string, string> = {
+  "dumbbell lateral raise": "Lateral raise",
+  "seated dumbbell lateral raise": "Lateral raise",
+  "wide-grip lat pulldown": "Lat pulldown",
+  "wide-grip assisted pull-up": "Assisted pull-up",
+  "neutral-grip assisted pull-up": "Assisted pull-up",
+  "decline barbell bench press": "Bench press",
+  "barbell bench press": "Bench press",
+  "seated dumbbell reverse fly": "Bent-over dumbbell reverse fly",
+  "rear-delt dumbbell row": "Bent-over dumbbell reverse fly",
+  "rear delt dumbbell row": "Bent-over dumbbell reverse fly",
+  "dumbbell wrist curl": "Wrist curl",
+  "barbell reverse wrist curl": "Reverse wrist curl",
+  "single-arm cable triceps pushdown": "Cable triceps pushdown",
+  "seated dumbbell overhead triceps extension":
+    "Dumbbell overhead triceps extension",
+  "seated leg press": "Leg press",
+  "weighted abdominal crunch": "Machine crunch",
+  "dumbbell side bend": "Machine crunch",
+};
+export function canonicalExerciseName(name: string): string {
+  const key = normalizeName(name);
+  // Avoid chaining: equipment-specific canonical names must remain distinct.
+  return (
+    aliases[key] ??
+    library.find((e) => normalizeName(e.name) === key)?.name ??
+    name.trim()
+  );
+}
 export function identify(name: string): Mapping {
+  const canonical = canonicalExerciseName(name);
+  const key = normalizeName(canonical);
+  if (key === "upright row")
+    return [
+      { muscle: "Medial delts", credit: 1 },
+      { muscle: "Upper traps", credit: 1 },
+      { muscle: "Biceps", credit: 0.5 },
+    ];
+  if (key === "farmer’s walk")
+    return [
+      { muscle: "Forearms", credit: 1 },
+      { muscle: "Upper traps", credit: 1 },
+    ];
+  const base = variantBase[key] ?? canonical;
   return structuredClone(
-    library.find((e) => normalizeName(e.name) === normalizeName(name))
+    library.find((e) => normalizeName(e.name) === normalizeName(base))
       ?.muscles ?? null,
   );
 }

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, useId, type ReactNode } from "react";
 import {
   replacementOptions,
   normalizeExerciseName,
@@ -35,6 +35,7 @@ export function Dialog({
   children: ReactNode;
   close: () => void;
 }) {
+  const titleId = useId();
   const ref = useRef<HTMLDialogElement>(null);
   const [previous] = useState(
     () => document.activeElement as HTMLElement | null,
@@ -75,10 +76,10 @@ export function Dialog({
           last?.focus();
         }
       }}
-      aria-labelledby="dialog-title"
+      aria-labelledby={titleId}
     >
       <div className="dialog-head">
-        <h2 id="dialog-title">{title}</h2>
+        <h2 id={titleId}>{title}</h2>
         <button
           onClick={close}
           aria-label="Close dialog"

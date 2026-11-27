@@ -83,6 +83,7 @@ test("v2 migration, volume, progression, editable snapshots, old backup import a
     .click();
   await page.getByLabel("Search library").fill("Bench press");
   await page.getByRole("button", { name: "Bench press", exact: true }).click();
+  await page.getByText("Edit muscle contributions", { exact: true }).click();
   await page
     .getByRole("combobox", { name: "Chest", exact: true })
     .selectOption("0");

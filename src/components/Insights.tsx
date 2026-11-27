@@ -9,7 +9,7 @@ import {
 } from "../domain/analytics";
 import { muscles, type Muscle, type Mapping } from "../domain/muscles";
 import type { Action } from "../domain/transitions";
-import { Confirm } from "./Controls";
+import { Confirm, Dialog } from "./Controls";
 
 function Chart({
   points,
@@ -303,14 +303,15 @@ export function ExerciseLibrary({
   const [confirm, setConfirm] = useState(false);
   const exercise = data.exercises.find((e) => e.id === id);
   return (
-    <details className="card">
+    <details className="card exercise-library">
       <summary>Exercise library & muscle assignments</summary>
       <label>
         Search library
         <input value={query} onChange={(e) => setQuery(e.target.value)} />
       </label>
-      <div className="picker-list">
-        {data.exercises
+      <div className="picker-list exercise-library-list">
+        {[...data.exercises]
+          .sort((a, b) => a.name.localeCompare(b.name))
           .filter((e) => e.name.toLowerCase().includes(query.toLowerCase()))
           .map((e) => (
             <button
@@ -327,51 +328,77 @@ export function ExerciseLibrary({
           ))}
       </div>
       {exercise && (
-        <>
-          <h3>{exercise.name}</h3>
+        <Dialog
+          title={`${exercise.name} · muscle assignments`}
+          close={() => {
+            setId("");
+            setConfirm(false);
+          }}
+        >
           <p>
-            Assignments apply to future workouts. Existing sessions keep their
-            snapshots. Choose no contribution for muscles that only stabilise
-            the movement.
+            <strong>Primary muscles:</strong>{" "}
+            {(mapping ?? [])
+              .filter((m) => m.credit === 1)
+              .map((m) => m.muscle)
+              .join(", ") || "None assigned"}
           </p>
-          <div className="mapping-grid">
-            {muscles.map((m) => (
-              <label key={m}>
-                {m}
-                <select
-                  value={mapping?.find((x) => x.muscle === m)?.credit ?? 0}
-                  onChange={(e) => {
-                    const rest = (mapping ?? []).filter((x) => x.muscle !== m);
-                    setMapping(
-                      e.target.value === "0"
-                        ? rest
-                        : [
-                            ...rest,
-                            {
-                              muscle: m,
-                              credit: Number(e.target.value) as 1 | 0.5,
-                            },
-                          ],
-                    );
-                  }}
-                >
-                  <option value={0}>None</option>
-                  <option value={1}>Direct · 1</option>
-                  <option value={0.5}>Indirect · 0.5</option>
-                </select>
-              </label>
-            ))}
-          </div>
-          <button
-            onClick={() => act({ type: "mapping", id, muscles: mapping ?? [] })}
-          >
-            Save future assignments
-          </button>
-          <button onClick={() => setConfirm(true)}>
-            Recalculate completed history…
-          </button>
+          <p>
+            <strong>Secondary muscles:</strong>{" "}
+            {(mapping ?? [])
+              .filter((m) => m.credit === 0.5)
+              .map((m) => m.muscle)
+              .join(", ") || "None"}
+          </p>
+          <details className="assignment-controls">
+            <summary>Edit muscle contributions</summary>
+            <p>
+              Assignments apply to future workouts. Existing sessions keep their
+              snapshots. Choose no contribution for muscles that only stabilise
+              the movement.
+            </p>
+            <div className="mapping-grid">
+              {muscles.map((m) => (
+                <label key={m}>
+                  {m}
+                  <select
+                    value={mapping?.find((x) => x.muscle === m)?.credit ?? 0}
+                    onChange={(e) => {
+                      const rest = (mapping ?? []).filter(
+                        (x) => x.muscle !== m,
+                      );
+                      setMapping(
+                        e.target.value === "0"
+                          ? rest
+                          : [
+                              ...rest,
+                              {
+                                muscle: m,
+                                credit: Number(e.target.value) as 1 | 0.5,
+                              },
+                            ],
+                      );
+                    }}
+                  >
+                    <option value={0}>None</option>
+                    <option value={1}>Direct · 1</option>
+                    <option value={0.5}>Indirect · 0.5</option>
+                  </select>
+                </label>
+              ))}
+            </div>
+            <button
+              onClick={() =>
+                act({ type: "mapping", id, muscles: mapping ?? [] })
+              }
+            >
+              Save future assignments
+            </button>
+            <button onClick={() => setConfirm(true)}>
+              Recalculate completed history…
+            </button>
+          </details>
           <ExerciseTrend data={data} exerciseId={id} />
-        </>
+        </Dialog>
       )}
       {confirm && (
         <Confirm
@@ -379,9 +406,17 @@ export function ExerciseLibrary({
           text="This replaces muscle assignments for this exercise ID in all completed workouts with the values shown above and updates its future defaults. Active workouts stay unchanged. Undo is available. Save or cancel any correction draft first."
           label="Recalculate history"
           close={() => setConfirm(false)}
-          onConfirm={() =>
-            act({ type: "mapping", id, muscles: mapping ?? [], history: true })
-          }
+          onConfirm={() => {
+            if (
+              act({
+                type: "mapping",
+                id,
+                muscles: mapping ?? [],
+                history: true,
+              })
+            )
+              setId("");
+          }}
         />
       )}
     </details>

@@ -1,5 +1,11 @@
+import { repairClassifications } from "./migration";
 import type { Data } from "./model";
-import { identify, normalizeName, type Mapping } from "./muscles";
+import {
+  identify,
+  normalizeName,
+  canonicalExerciseName,
+  type Mapping,
+} from "./muscles";
 import { history } from "./selectors";
 
 type Entry = [
@@ -177,14 +183,24 @@ export function installProgram(current: Data): Data {
       name: plan.name,
       items: plan.items.map(
         ([name, defaultSets, targetReps, measure, perSide]) => {
-          const names = [name, ...(aliases[name] ?? [])].map(normalizeName);
+          const names = [name, ...(aliases[name] ?? [])].map((n) =>
+            normalizeName(canonicalExerciseName(n)),
+          );
           let exercise =
             data.exercises.find(
-              (e) => normalizeName(e.name) === normalizeName(name),
+              (e) =>
+                normalizeName(canonicalExerciseName(e.name)) ===
+                normalizeName(canonicalExerciseName(name)),
             ) ??
-            data.exercises.find((e) => names.includes(normalizeName(e.name)));
+            data.exercises.find((e) =>
+              names.includes(normalizeName(canonicalExerciseName(e.name))),
+            );
           if (!exercise) {
-            exercise = { id: id(name), name, muscles: mapping(name) };
+            exercise = {
+              id: id(name),
+              name: canonicalExerciseName(name),
+              muscles: mapping(name),
+            };
             data.exercises.push(exercise);
           }
           if (exercise.muscles === null) exercise.muscles = mapping(name);
@@ -207,7 +223,7 @@ export function installProgram(current: Data): Data {
   });
   data.routines = routines;
   data.settings.programRevision = 1;
-  return data;
+  return repairClassifications(data);
 }
 export function lastRoutineSession(data: Data, routineId: string) {
   return history(data).find((s) => s.routineId === routineId);

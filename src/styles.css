@@ -918,3 +918,32 @@ body:has(.floating-rest) input {
 html {
   scroll-padding-bottom: calc(160px + env(safe-area-inset-bottom));
 }
+
+.picker-list > * {
+  flex-shrink: 0;
+}
+.exercise-library > label {
+  display: block;
+  margin-top: 1rem;
+}
+.exercise-library-list {
+  margin-top: 0.75rem;
+  max-height: min(45dvh, 26rem);
+  overscroll-behavior: contain;
+}
+.exercise-library-list .list-button {
+  min-height: 48px;
+  white-space: normal;
+}
+.mapping-grid {
+  min-width: 0;
+}
+@media (max-width: 360px) {
+  .mapping-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.assignment-controls > * + * {
+  margin-top: 1rem;
+}

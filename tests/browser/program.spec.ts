@@ -38,25 +38,25 @@ test("five routines, targets, per-side labels, timed sets and persistence", asyn
     .click();
   await page.getByRole("button", { name: "Start Legs", exact: true }).click();
   const farmer = page.getByRole("region", {
-    name: "Farmers walk, exercise 7",
+    name: "Farmer’s walk, exercise 7",
     exact: true,
   });
   await expect(farmer.locator(".set-row")).toHaveCount(3);
   await expect(
     farmer.getByRole("textbox", {
-      name: "Farmers walk, exercise 7, set 1 seconds",
+      name: "Farmer’s walk, exercise 7, set 1 seconds",
       exact: true,
     }),
   ).toHaveValue("60");
   await farmer
     .getByRole("textbox", {
-      name: "Farmers walk, exercise 7, set 1 weight in kg",
+      name: "Farmer’s walk, exercise 7, set 1 weight in kg",
       exact: true,
     })
     .fill("20");
   await farmer
     .getByRole("button", {
-      name: "Complete Farmers walk, exercise 7, set 1",
+      name: "Complete Farmer’s walk, exercise 7, set 1",
       exact: true,
     })
     .click();

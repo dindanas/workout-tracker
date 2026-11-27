@@ -1,7 +1,29 @@
 import { z } from "zod";
 import { dataSchema, type Data } from "./model";
 import { dataSchema as v2 } from "./legacyV2";
-import { identify, library, normalizeName } from "./muscles";
+import {
+  identify,
+  library,
+  normalizeName,
+  canonicalExerciseName,
+} from "./muscles";
+export function repairClassifications(current: Data): Data {
+  const data = structuredClone(current);
+  for (const e of data.exercises) {
+    if (e.muscles === null) e.muscles = identify(e.name);
+    e.name = canonicalExerciseName(e.name);
+  }
+  const sessions = [
+    ...data.sessions,
+    ...(data.correction ? [data.correction.draft] : []),
+  ];
+  for (const s of sessions)
+    for (const e of s.exercises) {
+      if (e.muscles === null) e.muscles = identify(e.name);
+      e.name = canonicalExerciseName(e.name);
+    }
+  return data;
+}
 export function migrate(raw: unknown): Data {
   if (
     typeof raw !== "object" ||
@@ -9,7 +31,7 @@ export function migrate(raw: unknown): Data {
     !("version" in raw) ||
     raw.version !== 2
   )
-    return dataSchema.parse(raw);
+    return repairClassifications(dataSchema.parse(raw));
   const old = v2.parse(raw);
   const exercises = old.exercises.map((e) => ({
     ...e,
@@ -47,16 +69,18 @@ export function migrate(raw: unknown): Data {
     ...s,
     exercises: s.exercises.map((e) => ({ ...e, muscles: identify(e.name) })),
   });
-  return dataSchema.parse({
-    ...old,
-    version: 3,
-    exercises,
-    sessions: old.sessions.map(session),
-    correction: old.correction
-      ? { ...old.correction, draft: session(old.correction.draft) }
-      : null,
-    settings: { ...old.settings, targets: {} },
-  });
+  return repairClassifications(
+    dataSchema.parse({
+      ...old,
+      version: 3,
+      exercises,
+      sessions: old.sessions.map(session),
+      correction: old.correction
+        ? { ...old.correction, draft: session(old.correction.draft) }
+        : null,
+      settings: { ...old.settings, targets: {} },
+    }),
+  );
 }
 export const compatibleDataSchema = z.unknown().transform((value, ctx) => {
   try {
