@@ -1,3 +1,4 @@
+import { identify, type Mapping, type Muscle } from "./muscles";
 import {
   blankSet,
   dataSchema,
@@ -8,6 +9,8 @@ import {
 } from "./model";
 import { activeSession, completedSets, previousPerformance } from "./selectors";
 export type Action =
+  | { type: "mapping"; id: string; muscles: Mapping; history?: boolean }
+  | { type: "target"; muscle: Muscle; value: number | null }
   | { type: "start"; routineId?: string; repeatId?: string; day?: string }
   | { type: "session"; id: string; change: (s: Session) => void }
   | {
@@ -75,6 +78,31 @@ export function transition(
     return s;
   };
   switch (action.type) {
+    case "target":
+      if (action.value === null) delete data.settings.targets[action.muscle];
+      else data.settings.targets[action.muscle] = action.value;
+      break;
+    case "mapping": {
+      const exercise = data.exercises.find((e) => e.id === action.id);
+      if (!exercise) throw new Error("Exercise not found");
+      exercise.muscles = action.muscles;
+      if (action.history) {
+        if (data.correction)
+          throw new Error(
+            "Save or cancel your correction before recalculating history.",
+          );
+        data.sessions
+          .filter((s) => s.status === "completed")
+          .forEach((s) =>
+            s.exercises
+              .filter((e) => e.exerciseId === action.id)
+              .forEach((e) => {
+                e.muscles = structuredClone(action.muscles);
+              }),
+          );
+      }
+      break;
+    }
     case "start": {
       if (activeSession(data))
         throw new Error("Resume or discard your active workout first.");
@@ -90,6 +118,12 @@ export function transition(
             exerciseId: item.exerciseId,
             routineItemId: item.id,
             name: data.exercises.find((e) => e.id === item.exerciseId)!.name,
+            muscles: structuredClone(
+              data.exercises.find((e) => e.id === item.exerciseId)!.muscles,
+            ),
+            ...(item.measure ? { measure: item.measure } : {}),
+            ...(item.perSide ? { perSide: item.perSide } : {}),
+            ...(item.targetReps ? { targetReps: item.targetReps } : {}),
             skipped: false,
             sets: Array.from({ length: item.defaultSets }, blank),
           }))
@@ -98,9 +132,12 @@ export function transition(
               .filter((e) => !e.skipped)
               .map((e) => ({
                 ...e,
+                muscles: structuredClone(
+                  data.exercises.find((x) => x.id === e.exerciseId)!.muscles,
+                ),
                 id: uid(),
                 routineItemId: null,
-                sets: Array.from({ length: Math.max(1, e.sets.length) }, blank),
+                sets: Array.from({ length: Math.max(3, e.sets.length) }, blank),
               }))
           : [];
       const started: Session = {
@@ -120,7 +157,13 @@ export function transition(
           started,
         );
         exercise.sets = exercise.sets.map((set, index) =>
-          blankSet(set.id, previous?.sets[index]),
+          blankSet(
+            set.id,
+            previous?.sets[index] ??
+              (exercise.targetReps
+                ? { weight: "", reps: String(exercise.targetReps) }
+                : undefined),
+          ),
         );
       }
       data.sessions.push(started);
@@ -139,7 +182,12 @@ export function transition(
         data.timer = null;
       } else {
         const error = setError(set);
-        if (error) throw new Error(error);
+        if (error)
+          throw new Error(
+            e.measure === "seconds" && error.includes("reps")
+              ? "Enter whole seconds from 1 to 1,000."
+              : error,
+          );
         set.weight = String(Number(set.weight.trim().replace(",", ".")));
         set.reps = String(Number(set.reps));
         set.completedAt = action.now ?? context.now;
@@ -265,7 +313,7 @@ export function transition(
           (e) => e.name.toLowerCase() === name.toLowerCase(),
         );
         if (!replacement) {
-          replacement = { id: uid(), name };
+          replacement = { id: uid(), name, muscles: identify(name) };
           data.exercises.push(replacement);
         }
       }
@@ -276,9 +324,12 @@ export function transition(
         exerciseId: replacement.id,
         routineItemId: null,
         name: replacement.name,
+        muscles: structuredClone(replacement.muscles),
+        measure: replacement.measure,
+        perSide: replacement.perSide,
         skipped: false,
         sets: Array.from(
-          { length: Math.max(1, target.exercises[index].sets.length) },
+          { length: Math.max(3, target.exercises[index].sets.length) },
           (_, si) => blankSet(uid(), previous?.sets[si]),
         ),
       };
@@ -289,7 +340,11 @@ export function transition(
       let exercise = data.exercises.find((e) => e.id === action.exerciseId);
       if (!exercise) {
         if (action.exerciseId) throw new Error("Unknown exercise.");
-        exercise = { id: uid(), name: validName(action.name ?? "") };
+        exercise = {
+          id: uid(),
+          name: validName(action.name ?? ""),
+          muscles: identify(action.name ?? ""),
+        };
         data.exercises.push(exercise);
       }
       if (action.target === "routine")
@@ -304,6 +359,9 @@ export function transition(
           exerciseId: exercise.id,
           routineItemId: null,
           name: exercise.name,
+          muscles: structuredClone(exercise.muscles),
+          measure: exercise.measure,
+          perSide: exercise.perSide,
           skipped: false,
           sets: Array.from({ length: 3 }, (_, index) =>
             blankSet(uid(), previous?.sets[index]),

@@ -10,7 +10,7 @@ it.each([
 ])("suggests related alternatives for %s", (name, replacement) => {
   const data = initialData();
   const source = { exerciseId: "source", name };
-  data.exercises.push({ id: source.exerciseId, name });
+  data.exercises.push({ id: source.exerciseId, name, muscles: null });
   const options = replacementOptions(data, source);
   expect(options.find((e) => e.name === replacement)?.suggested).toBe(true);
   expect(options.every((e) => e.id !== source.exerciseId)).toBe(true);
@@ -19,13 +19,13 @@ it.each([
 });
 it("reuses saved alternatives and does not invent muscle matches for unknown names", () => {
   const data = initialData();
-  data.exercises.push({ id: "db", name: "Rear delt DB row" });
+  data.exercises.push({ id: "db", name: "Rear delt DB row", muscles: null });
   const options = replacementOptions(data, {
     exerciseId: "face",
     name: "Face pulls",
   });
   expect(options.filter((e) => /rear delt/i.test(e.name))).toEqual([
-    { id: "db", name: "Rear delt DB row", suggested: true },
+    { id: "db", name: "Rear delt DB row", suggested: true, muscles: null },
   ]);
   expect(
     replacementOptions(data, {

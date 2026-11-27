@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { installProgram } from "../src/domain/program";
 import { initialData } from "../src/domain/model";
 import {
   exportBackup,
@@ -142,7 +143,7 @@ describe("storage ownership and recovery", () => {
 describe("atomic backups", () => {
   it("round trips every entity including active/correction/settings", () => {
     const data = initialData();
-    expect(parseBackup(exportBackup(data))).toEqual(data);
+    expect(parseBackup(exportBackup(data))).toEqual(installProgram(data));
     const m = memory();
     const store = new WorkoutStore(m.adapter);
     store.dispatch({ type: "start" });
@@ -174,7 +175,7 @@ describe("atomic backups", () => {
     m.writeFailure(false);
     const candidate = initialData();
     expect(await store.replace(candidate)).toBe(true);
-    expect(store.getSnapshot().data).toEqual(candidate);
+    expect(store.getSnapshot().data).toEqual(installProgram(candidate));
   });
   it("will not replace a concurrently changed log", async () => {
     const m = memory();

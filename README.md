@@ -47,7 +47,7 @@ The browser suite runs a fixture server on port 4173, makes another real build, 
 - `src/storage/storage.ts`: one coherent state owner and a small adapter. A single JSON envelope makes each localStorage replacement atomic. Writes are debounced 180 ms; typing updates memory immediately. Web Locks serialize cross-tab writes and exact expected-envelope checks prevent stale overwrites. Revisions/writer IDs identify writes. Persistence runs outside React updater functions. Undo keeps the last 20 transitions in memory; it is not a backup and does not survive reopening.
 - `src/state/AppState.tsx`: React subscription and visibility/unload hooks. Hash navigation supports browser Back; active work is independent of the selected screen.
 
-The new schema is version 2 at `workout-tracker/v2`. Per this release's no-existing-data scope there is no version-1 migration. The old `workout-tracker/state-v1` key is left alone. Future unsupported versions at the current key are blocked for recovery rather than overwritten. Backups are an explicitly identified format with a versioned data payload.
+The current payload is version 3, stored at the existing `workout-tracker/v2` key. Validated version-2 data and backups migrate without replacing IDs or training records. Unknown versions/corrupt content still block for recovery. New sessions snapshot muscle assignments; changing exercise defaults never silently rewrites history. See [V3 features, migration and review instructions](docs/v3-review.md). Version-1 storage remains untouched and unsupported, as in V2.
 
 ## Offline and updates
 
@@ -66,3 +66,11 @@ The PR Check workflow gates lint, types, tests, production build and browser tes
 On iPhone, open the deployed URL in Safari → Share → Add to Home Screen. Open online once and wait for “Offline ready.” A 180px PNG Apple touch icon and 192/512px install icons are provided. Regenerate them with `python3 scripts/icons.py`.
 
 [Verification and remaining device checks](docs/verification.md) · [Start screen](docs/screenshots/start.png) · [Workout](docs/screenshots/workout.png) · [History](docs/screenshots/history.png) · [Desktop](docs/screenshots/desktop.png)
+
+## Five-routine programme
+
+The first update or backup import installs Push 1, Push 2, Pull 1, Pull 2 and Legs once. Existing Push/Pull/Legs IDs and completed/active records are retained. Later template edits are preserved. Cards show the latest completed workout date by routine ID. Unperformed routines show “Not yet performed”.
+
+Routine exercises default to at least three sets; explicit four/five-set prescriptions are retained. Prescribed reps are shown as targets and seed empty sets only when no previous performance exists. Unspecified reps stay blank. Farmer’s walks use seconds; side bends are labelled per side. History and progression label timed work in seconds. Repeating shortened workouts creates at least three planned sets without completing them automatically.
+
+Version 2 and 3 backups are accepted. Import still previews and replaces the local log; retain exports separately. The supplied November backup was checked locally: all 10 sessions and 173 sets remain intact after migration.

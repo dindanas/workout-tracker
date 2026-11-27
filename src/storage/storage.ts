@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { installProgram } from "../domain/program";
+import { compatibleDataSchema } from "../domain/migration";
 import {
   dataSchema,
   initialData,
@@ -11,12 +13,12 @@ export const STORAGE_KEY = "workout-tracker/v2";
 const envelopeSchema = z.strictObject({
   revision: z.number().int().nonnegative(),
   writer: z.string(),
-  data: dataSchema,
+  data: compatibleDataSchema,
 });
 const backupSchema = z.strictObject({
   format: z.literal("workout-tracker-backup"),
   exportedAt: z.iso.datetime(),
-  data: dataSchema,
+  data: compatibleDataSchema,
 });
 export function exportBackup(data: Data) {
   return JSON.stringify(
@@ -32,7 +34,7 @@ export function exportBackup(data: Data) {
 export function parseBackup(raw: string): Data {
   if (raw.length > 20_000_000)
     throw new Error("Backup is too large (20 MB maximum).");
-  return backupSchema.parse(JSON.parse(raw)).data;
+  return installProgram(backupSchema.parse(JSON.parse(raw)).data);
 }
 export interface StorageAdapter {
   read(): string | null;
@@ -67,7 +69,7 @@ export class WorkoutStore {
         const saved = envelopeSchema.parse(JSON.parse(this.expected));
         this.revision = saved.revision;
         this.state = {
-          data: saved.data,
+          data: installProgram(saved.data),
           status: "saved",
           message: "Saved locally",
           recovery: null,
@@ -75,7 +77,7 @@ export class WorkoutStore {
         };
       } else {
         this.state = {
-          data: initialData(),
+          data: installProgram(initialData()),
           status: "unsaved",
           message: "Preparing local storage…",
           recovery: null,
@@ -221,7 +223,7 @@ export class WorkoutStore {
       this.undoStack = [];
       this.generation++;
       this.emit({
-        data: saved.data,
+        data: installProgram(saved.data),
         status: "saved",
         message: "Loaded the saved log",
         canUndo: false,
@@ -236,7 +238,7 @@ export class WorkoutStore {
   };
   // Validate and write first. Failed/interrupted replacements leave memory and storage intact.
   replace = async (candidate: Data): Promise<boolean> => {
-    const data = dataSchema.parse(candidate);
+    const data = dataSchema.parse(installProgram(dataSchema.parse(candidate)));
     if (this.pending) await this.pending;
     try {
       await this.adapter.lock(() => {

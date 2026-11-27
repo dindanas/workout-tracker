@@ -1,6 +1,9 @@
+import { VolumeOverview } from "../components/Insights";
 import { Icon } from "../components/Icon";
 import { useState } from "react";
 import { localDay, type Data } from "../domain/model";
+import { lastRoutineSession } from "../domain/program";
+import { displayDay } from "../domain/selectors";
 import { activeSession } from "../domain/selectors";
 import type { Action } from "../domain/transitions";
 import { Header } from "../components/Controls";
@@ -28,6 +31,7 @@ export function WorkoutPage({
             : "A little stronger, one session at a time."
         }
       />
+      <VolumeOverview data={data} act={act} compact />
       {active ? (
         <SessionEditor
           key={active.id}
@@ -68,6 +72,11 @@ export function WorkoutPage({
                   </span>
                 </div>
                 <h2>{r.name}</h2>
+                <p className="last-workout">
+                  {lastRoutineSession(data, r.id)
+                    ? `Last completed · ${displayDay(lastRoutineSession(data, r.id)!.day)}`
+                    : "Not yet performed"}
+                </p>
                 <p>
                   {r.items
                     .map(

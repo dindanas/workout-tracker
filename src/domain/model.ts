@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { mappingSchema, library, identify } from "./muscles";
 
 const id = z
   .string()
@@ -36,6 +37,10 @@ export const sessionExerciseSchema = z
     routineItemId: id.nullable(),
     name,
     skipped: z.boolean(),
+    muscles: mappingSchema,
+    measure: z.enum(["reps", "seconds"]).optional(),
+    perSide: z.boolean().optional(),
+    targetReps: z.number().int().min(1).max(1000).optional(),
     sets: z.array(setSchema).max(100),
   })
   .refine(
@@ -85,22 +90,41 @@ export const routineSchema = z.strictObject({
   name,
   items: z
     .array(
-      z.strictObject({ id, exerciseId: id, defaultSets: defaultSetsSchema }),
+      z.strictObject({
+        id,
+        exerciseId: id,
+        defaultSets: defaultSetsSchema,
+        targetReps: z.number().int().min(1).max(1000).optional(),
+        measure: z.enum(["reps", "seconds"]).optional(),
+        perSide: z.boolean().optional(),
+      }),
     )
     .max(100),
 });
 export const dataSchema = z
   .strictObject({
-    version: z.literal(2),
+    version: z.literal(3),
     unit: z.literal("kg"),
-    exercises: z.array(z.strictObject({ id, name })).max(2000),
+    exercises: z
+      .array(
+        z.strictObject({
+          id,
+          name,
+          muscles: mappingSchema,
+          measure: z.enum(["reps", "seconds"]).optional(),
+          perSide: z.boolean().optional(),
+        }),
+      )
+      .max(2000),
     routines: z.array(routineSchema).max(500),
     sessions: z.array(sessionSchema).max(10000),
     correction: z
       .strictObject({ originalId: id, draft: sessionSchema })
       .nullable(),
     settings: z.strictObject({
+      programRevision: z.literal(1).optional(),
       restSeconds: z.number().int().min(15).max(600),
+      targets: z.record(z.string(), z.number().positive().max(100)).default({}),
     }),
     timer: z.strictObject({ sessionId: id, endAt: timestamp }).nullable(),
   })
@@ -222,12 +246,19 @@ export function initialData(): Data {
     ["Legs", "Squat", "Leg press", "Calf raise"],
   ];
   const exercises = groups.flatMap((group) =>
-    group.slice(1).map((name) => ({ id: uid(), name })),
+    group
+      .slice(1)
+      .map((name) => ({ id: uid(), name, muscles: identify(name) })),
   );
   return {
-    version: 2,
+    version: 3,
     unit: "kg",
-    exercises,
+    exercises: [
+      ...exercises,
+      ...library
+        .filter((e) => !exercises.some((x) => x.name === e.name))
+        .map((e) => ({ ...e, id: uid() })),
+    ],
     routines: groups.map((group, index) => ({
       id: uid(),
       name: group[0],
@@ -237,7 +268,7 @@ export function initialData(): Data {
     })),
     sessions: [],
     correction: null,
-    settings: { restSeconds: 90 },
+    settings: { restSeconds: 90, targets: {} },
     timer: null,
   };
 }

@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { initialData } from "../../src/domain/model";
 import { mkdir } from "node:fs/promises";
 const base = "http://127.0.0.1:4173/workout-tracker/";
 async function saved(page: Page) {
@@ -34,7 +35,17 @@ async function finish(page: Page) {
     .click();
   await saved(page);
 }
-test.beforeEach(async ({ request }) => {
+// Keep the original regression flows on their starter routines; program migration has its own suite.
+test.beforeEach(async ({ request, page }) => {
+  const data = initialData();
+  data.settings.programRevision = 1;
+  await page.addInitScript((data) => {
+    if (!localStorage.getItem("workout-tracker/v2"))
+      localStorage.setItem(
+        "workout-tracker/v2",
+        JSON.stringify({ revision: 1, writer: "regression", data }),
+      );
+  }, data);
   await request.get("/__test/a");
 });
 test("daily mobile flow, correction, repeat, backup restore and invalid import", async ({

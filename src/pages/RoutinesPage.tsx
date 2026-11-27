@@ -1,3 +1,6 @@
+import { lastRoutineSession } from "../domain/program";
+import { displayDay } from "../domain/selectors";
+import { ExerciseLibrary } from "../components/Insights";
 import { useState } from "react";
 import type { Data } from "../domain/model";
 import { move, type Action } from "../domain/transitions";
@@ -85,6 +88,7 @@ export function RoutinesPage({
             </button>
           }
         />
+        <ExerciseLibrary data={data} act={act} />
         <div className="stack">
           {data.routines.map((r, index) => (
             <article className="card routine-list-item" key={r.id}>
@@ -93,6 +97,11 @@ export function RoutinesPage({
               </span>
               <div>
                 <h2>{r.name}</h2>
+                <p>
+                  {lastRoutineSession(data, r.id)
+                    ? `Last completed · ${displayDay(lastRoutineSession(data, r.id)!.day)}`
+                    : "Not yet performed"}
+                </p>
                 <p>
                   {r.items.length} exercises ·{" "}
                   {r.items.reduce((n, item) => n + item.defaultSets, 0)} planned
@@ -150,6 +159,11 @@ export function RoutinesPage({
                   Rename
                 </button>
               </div>
+              <p>
+                {item.targetReps
+                  ? `${item.defaultSets} × ${item.targetReps} ${item.measure === "seconds" ? "seconds" : "reps"}${item.perSide ? " per side" : ""}`
+                  : "Reps open · previous performance is your guide"}
+              </p>
               <label>
                 Default sets for {exercise.name}
                 <select

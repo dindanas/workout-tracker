@@ -132,6 +132,15 @@ export function SessionEditor({
                       EXERCISE {String(ei + 1).padStart(2, "0")}
                     </p>
                     <h3>{exercise.name}</h3>
+                    {(exercise.targetReps || exercise.perSide) && (
+                      <p className="fine-print">
+                        {exercise.targetReps
+                          ? `Target: ${exercise.targetReps} ${exercise.measure === "seconds" ? "seconds" : "reps"}`
+                          : "Reps open"}
+                        {exercise.perSide ? " per side" : ""} · previous
+                        performance is your guide
+                      </p>
+                    )}
                   </div>
                   <details className="exercise-menu">
                     <summary
@@ -204,7 +213,9 @@ export function SessionEditor({
                       <span>SET</span>
                       <span>PREVIOUS</span>
                       <span>KG</span>
-                      <span>REPS</span>
+                      <span>
+                        {exercise.measure === "seconds" ? "SEC" : "REPS"}
+                      </span>
                       <span>DONE</span>
                     </div>
                     {exercise.sets.map((set, si) => {
@@ -220,7 +231,11 @@ export function SessionEditor({
                               {prev ? (
                                 <>
                                   {prev.weight}
-                                  <span> × {prev.reps}</span>
+                                  <span>
+                                    {" "}
+                                    × {prev.reps}
+                                    {exercise.measure === "seconds" ? "s" : ""}
+                                  </span>
                                 </>
                               ) : (
                                 "—"
@@ -240,7 +255,7 @@ export function SessionEditor({
                               }
                             />
                             <input
-                              aria-label={`${setContext(si)} reps`}
+                              aria-label={`${setContext(si)} ${exercise.measure === "seconds" ? "seconds" : "reps"}`}
                               inputMode="numeric"
                               maxLength={20}
                               placeholder="—"

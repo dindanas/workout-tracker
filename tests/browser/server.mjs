@@ -3,6 +3,7 @@ import { createServer } from "node:http";
 import { execFileSync } from "node:child_process";
 import {
   mkdtempSync,
+  realpathSync,
   mkdirSync,
   readFileSync,
   writeFileSync,
@@ -12,7 +13,7 @@ import {
 import { tmpdir } from "node:os";
 import { join, extname, resolve } from "node:path";
 const root = process.cwd();
-const temp = mkdtempSync(join(tmpdir(), "workout-browser-"));
+const temp = realpathSync(mkdtempSync(join(tmpdir(), "workout-browser-")));
 const buildB = join(temp, "build-b");
 execFileSync(
   process.execPath,

@@ -107,7 +107,7 @@ describe("input and structure validation", () => {
         d.unit = "lb" as "kg";
       },
       (d: Data) => {
-        d.version = 3 as 2;
+        d.version = 99 as 3;
       },
     ]) {
       const next = structuredClone(data);
