@@ -190,6 +190,8 @@ export function transition(
           );
         set.weight = String(Number(set.weight.trim().replace(",", ".")));
         set.reps = String(Number(set.reps));
+        if (set.weightSuggested !== undefined) set.weightSuggested = false;
+        if (set.repsSuggested !== undefined) set.repsSuggested = false;
         set.completedAt = action.now ?? context.now;
         if (!data.correction || data.correction.draft.id !== s.id)
           data.timer = {

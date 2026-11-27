@@ -120,6 +120,8 @@ test("daily mobile flow, correction, repeat, backup restore and invalid import",
     exact: true,
   });
   await expect(reps).toHaveValue("10");
+  await expect(weight).toHaveClass(/is-suggested/);
+  await expect(reps).toHaveClass(/is-suggested/);
   await expect(done).toHaveAttribute("aria-pressed", "false");
   await expect(page.locator(".set-block").first()).not.toHaveClass(
     /is-complete/,
@@ -128,7 +130,21 @@ test("daily mobile flow, correction, repeat, backup restore and invalid import",
   await page.reload();
   await expect(weight).toHaveValue("70");
   await expect(reps).toHaveValue("10");
+  await expect(reps).toHaveClass(/is-suggested/);
+  // Tapping alone keeps the suggestion. Typing replaces the entire selected value.
+  await reps.click();
+  await expect(reps).toHaveValue("10");
+  await reps.pressSequentially("17");
+  await expect(reps).toHaveValue("17");
+  await expect(reps).not.toHaveClass(/is-suggested/);
+  await expect(weight).toHaveClass(/is-suggested/);
+  await saved(page);
+  await page.reload();
+  await expect(reps).toHaveValue("17");
+  await expect(reps).not.toHaveClass(/is-suggested/);
   await done.click();
+  await expect(weight).not.toHaveClass(/is-suggested/);
+  await expect(reps).not.toHaveClass(/is-suggested/);
   await expect(page.locator(".set-block").first()).toHaveClass(/is-complete/);
   await saved(page);
   await page.reload();

@@ -947,3 +947,8 @@ html {
 .assignment-controls > * + * {
   margin-top: 1rem;
 }
+
+.set-row input.is-suggested {
+  color: #687362;
+  font-weight: 400;
+}

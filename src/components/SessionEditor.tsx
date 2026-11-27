@@ -220,6 +220,14 @@ export function SessionEditor({
                     </div>
                     {exercise.sets.map((set, si) => {
                       const prev = previous?.sets[si];
+                      const weightSuggested =
+                        !set.completedAt &&
+                        (set.weightSuggested ??
+                          (!!prev && set.weight === prev.weight));
+                      const repsSuggested =
+                        !set.completedAt &&
+                        (set.repsSuggested ??
+                          (!!prev && set.reps === prev.reps));
                       return (
                         <div
                           key={set.id}
@@ -246,10 +254,16 @@ export function SessionEditor({
                               inputMode="decimal"
                               maxLength={20}
                               placeholder="0"
+                              className={
+                                weightSuggested ? "is-suggested" : undefined
+                              }
+                              onFocus={(e) => e.currentTarget.select()}
+                              onClick={(e) => e.currentTarget.select()}
                               value={set.weight}
                               onChange={(e) =>
                                 updateSet(ei, si, {
                                   weight: e.target.value,
+                                  weightSuggested: false,
                                   completedAt: null,
                                 })
                               }
@@ -259,10 +273,16 @@ export function SessionEditor({
                               inputMode="numeric"
                               maxLength={20}
                               placeholder="—"
+                              className={
+                                repsSuggested ? "is-suggested" : undefined
+                              }
+                              onFocus={(e) => e.currentTarget.select()}
+                              onClick={(e) => e.currentTarget.select()}
                               value={set.reps}
                               onChange={(e) =>
                                 updateSet(ei, si, {
                                   reps: e.target.value,
+                                  repsSuggested: false,
                                   completedAt: null,
                                 })
                               }
@@ -319,6 +339,8 @@ export function SessionEditor({
                                   onClick={() =>
                                     updateSet(ei, si, {
                                       weight: prev.weight,
+                                      weightSuggested: true,
+                                      repsSuggested: true,
                                       reps: prev.reps,
                                       completedAt: null,
                                     })

@@ -24,6 +24,8 @@ export const setSchema = z
     weight: z.string().max(20),
     reps: z.string().max(20),
     note: z.string().max(500),
+    weightSuggested: z.boolean().optional(),
+    repsSuggested: z.boolean().optional(),
     completedAt: timestamp.nullable(),
   })
   .superRefine((set, ctx) => {
@@ -212,6 +214,9 @@ export const blankSet = (
   previous?: Pick<WorkoutSet, "weight" | "reps">,
 ): WorkoutSet => ({
   id,
+  ...(previous
+    ? { weightSuggested: !!previous.weight, repsSuggested: !!previous.reps }
+    : {}),
   weight: previous?.weight ?? "",
   reps: previous?.reps ?? "",
   note: "",
