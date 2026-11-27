@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { displayDay } from "../domain/selectors";
 import { localDay, type Data } from "../domain/model";
 import {
   period,
@@ -15,39 +16,105 @@ function Chart({
   points,
   label,
 }: {
-  points: { label: string; value: number }[];
+  points: { label: string; value: number; day?: string }[];
   label: string;
 }) {
   const [selected, setSelected] = useState<number | null>(null);
-  const max = Math.max(1, ...points.map((p) => p.value));
   if (!points.length) return <p>No completed sessions in this range.</p>;
+  const max = Math.max(1, ...points.map((p) => p.value));
+  const width = Math.max(280, points.length * 64);
+  const x = (i: number) =>
+    points.length === 1
+      ? width / 2
+      : 36 + (i * (width - 60)) / (points.length - 1);
+  const y = (value: number) => 112 - (value / max) * 90;
+  const showYear =
+    new Set(points.map((p) => (p.day ?? p.label.slice(0, 10)).slice(0, 4)))
+      .size > 1;
+  const dateLabel = (p: (typeof points)[number]) => {
+    const day = p.day ?? p.label.slice(0, 10);
+    return new Date(`${day}T12:00:00`).toLocaleDateString(undefined, {
+      day: "numeric",
+      month: "short",
+      year: showYear ? "2-digit" : undefined,
+    });
+  };
   return (
     <div className="trend">
-      <p>{label}</p>
+      <p className="trend-label">{label}</p>
       <div className="trend-scroll">
-        <div
-          className="trend-bars"
-          style={{ minWidth: Math.max(240, points.length * 44) }}
-        >
+        <div className="trend-canvas" style={{ width, minWidth: "100%" }}>
+          <svg
+            viewBox={`0 0 ${width} 132`}
+            preserveAspectRatio="none"
+            aria-hidden="true"
+          >
+            {[0, 0.5, 1].map((fraction) => (
+              <g key={fraction}>
+                <line
+                  x1="28"
+                  x2={width - 12}
+                  y1={y(max * fraction)}
+                  y2={y(max * fraction)}
+                  stroke="#dce1d6"
+                  strokeWidth="1"
+                />
+                <text
+                  x="2"
+                  y={y(max * fraction) - 4}
+                  fill="#596752"
+                  fontSize="10"
+                >
+                  {Number((max * fraction).toFixed(1))}
+                </text>
+              </g>
+            ))}
+            <polyline
+              points={points.map((p, i) => `${x(i)},${y(p.value)}`).join(" ")}
+              fill="none"
+              stroke="#25473d"
+              strokeWidth="2"
+              vectorEffect="non-scaling-stroke"
+            />
+            {points.map((p, i) => (
+              <circle
+                key={i}
+                cx={x(i)}
+                cy={y(p.value)}
+                r={selected === i ? 5 : 3.5}
+                fill="#25473d"
+              />
+            ))}
+          </svg>
           {points.map((p, i) => (
             <button
+              className="trend-point"
               key={i}
               aria-label={p.label}
               aria-pressed={selected === i}
               onClick={() => setSelected(i)}
               style={{
-                background: `linear-gradient(to top, #25473d ${(100 * p.value) / max}%, transparent ${(100 * p.value) / max}%)`,
+                left: `calc(${(x(i) / width) * 100}% - 22px)`,
+                top: y(p.value) - 22,
               }}
+            />
+          ))}
+          {points.map((p, i) => (
+            <span
+              className="trend-date"
+              aria-hidden="true"
+              key={i}
+              style={{ left: `${(x(i) / width) * 100}%` }}
             >
-              <span>{p.value}</span>
-            </button>
+              {dateLabel(p)}
+            </span>
           ))}
         </div>
       </div>
-      <p className="fine-print">
+      <p className="fine-print" aria-live="polite">
         {selected !== null && points[selected]
           ? points[selected].label
-          : "Oldest → newest. Tap a bar for exact values. Swipe to see more."}
+          : "Oldest → newest. Tap a point for exact values; swipe for more dates."}
       </p>
       <details>
         <summary>All chart values</summary>
@@ -235,58 +302,139 @@ export function ExerciseTrend({
   data: Data;
   exerciseId: string;
 }) {
-  const [days, setDays] = useState(90);
+  const [days, setDays] = useState(0);
+  const [metricKey, setMetricKey] = useState("weight");
   const points = progression(
     data,
     exerciseId,
     days ? shiftDay(localDay(), -days) : undefined,
   );
-  const unit =
-    data.exercises.find((e) => e.id === exerciseId)?.measure === "seconds"
-      ? "seconds"
-      : "reps";
+  const timed =
+    data.exercises.find((e) => e.id === exerciseId)?.measure === "seconds";
+  const unit = timed ? "seconds" : "reps";
+  const metrics = [
+    {
+      key: "weight",
+      name: "Heaviest weight",
+      unit: "kg",
+      value: (p: (typeof points)[number]) => p.weight,
+    },
+    {
+      key: "quantity",
+      name: timed ? "Duration at that weight" : "Reps at that weight",
+      unit,
+      value: (p: (typeof points)[number]) => p.reps,
+    },
+    {
+      key: "total",
+      name: timed ? "Total duration" : "Total reps",
+      unit,
+      value: (p: (typeof points)[number]) => p.totalReps,
+    },
+    ...(!timed && points.some((p) => p.weight > 0)
+      ? [
+          {
+            key: "volume",
+            name: "Load volume",
+            unit: "kg × reps",
+            value: (p: (typeof points)[number]) => p.loadVolume,
+          },
+        ]
+      : []),
+    {
+      key: "sets",
+      name: "Completed sets",
+      unit: "sets",
+      value: (p: (typeof points)[number]) => p.setCount,
+    },
+  ];
+  const metric = metrics.find((m) => m.key === metricKey) ?? metrics[0];
+  const latest = points.at(-1);
+  const previous = points.at(-2);
+  const format = (n: number) => Number(n.toFixed(1)).toLocaleString();
   return (
-    <section className="card">
+    <section className="card exercise-trend">
       <h2>Exercise progression</h2>
       <label>
         Time range
         <select value={days} onChange={(e) => setDays(Number(e.target.value))}>
+          <option value={0}>All history</option>
           <option value={90}>Last 90 days</option>
           <option value={365}>Last year</option>
-          <option value={0}>All history</option>
         </select>
       </label>
-      <p>
-        Heaviest completed set per session; ties use the highest {unit}. More
-        weight with fewer {unit} is not automatically improvement.
-      </p>
-      <Chart
-        key={`${exerciseId}-${days}`}
-        label="Heaviest set · kg"
-        points={points.map((p) => ({
-          value: p.weight,
-          label: `${p.day}: ${p.weight} kg × ${p.reps} ${p.measure}`,
-        }))}
-      />
-      <Chart
-        key={`reps-${exerciseId}-${days}`}
-        label={`${unit === "seconds" ? "Seconds" : "Reps"} at that session’s heaviest weight`}
-        points={points.map((p) => ({
-          value: p.reps,
-          label: `${p.day}: ${p.reps} ${p.measure} at ${p.weight} kg`,
-        }))}
-      />
-      <details>
-        <summary>All completed sets by session</summary>
-        {points.map((p) => (
-          <p key={p.id}>
-            {p.day}:{" "}
-            {p.sets
-              .map((s) => `${s.weight} kg × ${s.reps} ${p.measure}`)
-              .join(" · ")}
+      {!latest ? (
+        <p>No completed sessions in this range.</p>
+      ) : (
+        <>
+          <p className="fine-print">
+            Latest workout · {displayDay(latest.day)}. Tap a metric to change
+            the chart.
           </p>
-        ))}
-      </details>
+          <div
+            className="progress-metrics"
+            role="group"
+            aria-label="Progression metrics"
+          >
+            {metrics.map((m) => {
+              const change = previous
+                ? m.value(latest) - m.value(previous)
+                : null;
+              return (
+                <button
+                  key={m.key}
+                  aria-pressed={metric.key === m.key}
+                  onClick={() => setMetricKey(m.key)}
+                >
+                  <span>{m.name}</span>
+                  <strong>
+                    {format(m.value(latest))} <small>{m.unit}</small>
+                  </strong>
+                  <small>
+                    {change === null
+                      ? "First recorded workout"
+                      : change === 0
+                        ? "Same as previous workout"
+                        : `${change > 0 ? "+" : ""}${format(change)} ${m.unit} vs previous`}
+                  </small>
+                </button>
+              );
+            })}
+          </div>
+          <Chart
+            key={`${exerciseId}-${days}-${metric.key}`}
+            label={`${metric.name} · ${metric.unit}`}
+            points={points.map((p) => ({
+              day: p.day,
+              value: metric.value(p),
+              label:
+                metric.key === "weight"
+                  ? `${p.day}: ${p.weight} kg × ${p.reps} ${p.measure}`
+                  : `${p.day}: ${format(metric.value(p))} ${metric.unit}`,
+            }))}
+          />
+          <p className="fine-print">
+            {timed
+              ? "Compare load and duration together. Duration is recorded in seconds."
+              : "Compare weight and reps together. Load volume is the sum of kg × reps across sets; extra sets can increase it without a heavier lift. Bodyweight is not included."}
+          </p>
+          <details open>
+            <summary>All completed sets by session</summary>
+            {points.map((p) => (
+              <div className="progress-session" key={p.id}>
+                <h3>{displayDay(p.day)}</h3>
+                <ol>
+                  {p.sets.map((s, i) => (
+                    <li key={i}>
+                      {s.weight} kg × {s.reps} {p.measure}
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            ))}
+          </details>
+        </>
+      )}
     </section>
   );
 }

@@ -69,8 +69,16 @@ test("v2 migration, volume, progression, editable snapshots, old backup import a
   await expect(
     page.getByRole("button", { name: /Chest 1 1 direct/ }),
   ).toBeVisible();
-  await page.getByLabel("Recent performance by exercise").selectOption("bench");
-  await page.getByLabel("Time range").selectOption("0");
+  await page.getByLabel("Exercise for progression").selectOption("bench");
+  await expect(page.getByLabel("Time range")).toHaveValue("0");
+  await expect(
+    page.getByText("All completed sets by session", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.locator("details").filter({
+      has: page.getByText("All completed sets by session", { exact: true }),
+    }),
+  ).toHaveAttribute("open", "");
   await expect(
     page.getByRole("button", {
       name: "2026-11-09: 60 kg × 10 reps",

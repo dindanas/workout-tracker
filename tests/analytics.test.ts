@@ -300,3 +300,29 @@ it("preserves a full v2 exercise library instead of failing when seeding", () =>
   expect(converted.exercises).toHaveLength(2000);
   expect(converted.exercises.at(-1)?.name).toBe(old.exercises.at(-1)?.name);
 });
+
+it("reports rep and volume progress across all performed sets, not only the heaviest set", () => {
+  let d = logged();
+  const id = d.sessions[0].id;
+  d = act(d, {
+    type: "session",
+    id,
+    change: (s) => {
+      s.exercises[0].sets.push({
+        id: "second-set",
+        weight: "50",
+        reps: "10",
+        note: "",
+        completedAt: "2026-11-11T10:00:00.000Z",
+      });
+    },
+  });
+  d = act(d, { type: "finish", id });
+  expect(progression(d, d.exercises[0].id)[0]).toMatchObject({
+    weight: 60,
+    reps: 8,
+    totalReps: 18,
+    loadVolume: 980,
+    setCount: 2,
+  });
+});

@@ -142,29 +142,59 @@ export function HistoryPage({
     : sessions;
   return (
     <section className="page">
-      <Header title="History" detail="The work you put in, kept in order." />
+      <Header
+        title="History & progression"
+        detail="Your workouts, weights and reps over time."
+      />
+      <section className="progression-panel" aria-label="Exercise progression">
+        <h2>Weight &amp; rep progression</h2>
+        <p>
+          Choose an exercise to see weights, reps or duration, and every
+          recorded set.
+        </p>
+        <label>
+          Exercise for progression
+          <select
+            value={exerciseId}
+            onChange={(e) => setExerciseId(e.target.value)}
+          >
+            <option value="">Choose an exercise</option>
+            {data.exercises
+              .filter((e) =>
+                sessions.some((s) =>
+                  s.exercises.some(
+                    (ex) =>
+                      ex.exerciseId === e.id &&
+                      !ex.skipped &&
+                      ex.sets.some((set) => set.completedAt),
+                  ),
+                ),
+              )
+              .sort((a, b) => a.name.localeCompare(b.name))
+              .map((e) => (
+                <option key={e.id} value={e.id}>
+                  {e.name}
+                </option>
+              ))}
+          </select>
+        </label>
+        {exerciseId && <ExerciseTrend data={data} exerciseId={exerciseId} />}
+        {!exerciseId && (
+          <p className="fine-print">
+            All history is included by default. Your weekly muscle summary below
+            shows set volume separately.
+          </p>
+        )}
+      </section>
       <VolumeOverview data={data} act={act} compact />
-      <label>
-        Recent performance by exercise
-        <select
-          value={exerciseId}
-          onChange={(e) => setExerciseId(e.target.value)}
-        >
-          <option value="">All workouts</option>
-          {data.exercises
-            .filter((e) =>
-              sessions.some((s) =>
-                s.exercises.some((ex) => ex.exerciseId === e.id),
-              ),
-            )
-            .map((e) => (
-              <option key={e.id} value={e.id}>
-                {e.name} · {e.id.slice(0, 6)}
-              </option>
-            ))}
-        </select>
-      </label>
-      {exerciseId && <ExerciseTrend data={data} exerciseId={exerciseId} />}
+      <div className="exercise-head">
+        <h2>Workout log</h2>
+        {exerciseId && (
+          <button className="quiet" onClick={() => setExerciseId("")}>
+            Show all workouts
+          </button>
+        )}
+      </div>
       <p className="fine-print">
         Ordered by workout day, then start time. Backdated workouts belong to
         their workout day.

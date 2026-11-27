@@ -90,6 +90,9 @@ export function progression(
             s.exercises.find((e) => e.exerciseId === exerciseId)?.measure ??
             "reps",
           ...best,
+          setCount: sets.length,
+          totalReps: sets.reduce((n, set) => n + set.reps, 0),
+          loadVolume: sets.reduce((n, set) => n + set.weight * set.reps, 0),
           sets,
         },
       ];
