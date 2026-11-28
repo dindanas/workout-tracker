@@ -1,3 +1,4 @@
+import type { Appearance } from "../state/appearance";
 import { useState, type ChangeEvent } from "react";
 import { initialData, localDay, type Data } from "../domain/model";
 import { completedSets } from "../domain/selectors";
@@ -14,11 +15,15 @@ export function SettingsPage({
   act,
   store,
   offline,
+  appearance,
+  changeAppearance,
 }: {
   data: Data;
   act: (a: Action) => boolean;
   store: WorkoutStore;
   offline: boolean;
+  appearance: Appearance;
+  changeAppearance: (appearance: Appearance) => void;
 }) {
   const [candidate, setCandidate] = useState<Data | null>(null);
   const [error, setError] = useState("");
@@ -41,6 +46,21 @@ export function SettingsPage({
   return (
     <section className="page">
       <Header title="Settings" detail="Simple tools. Your data stays yours." />
+      <section className="card">
+        <label>
+          Appearance
+          <select
+            value={appearance}
+            onChange={(event) =>
+              changeAppearance(event.target.value as Appearance)
+            }
+          >
+            <option value="dark">Dark</option>
+            <option value="light">Light</option>
+            <option value="system">Follow device</option>
+          </select>
+        </label>
+      </section>
       <section className="card">
         <h2>On this device</h2>
         <p>

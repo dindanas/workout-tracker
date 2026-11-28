@@ -58,13 +58,13 @@ function Chart({
                   x2={width - 12}
                   y1={y(max * fraction)}
                   y2={y(max * fraction)}
-                  stroke="#dce1d6"
+                  stroke="var(--line)"
                   strokeWidth="1"
                 />
                 <text
                   x="2"
                   y={y(max * fraction) - 4}
-                  fill="#596752"
+                  fill="var(--muted)"
                   fontSize="10"
                 >
                   {Number((max * fraction).toFixed(1))}
@@ -74,7 +74,7 @@ function Chart({
             <polyline
               points={points.map((p, i) => `${x(i)},${y(p.value)}`).join(" ")}
               fill="none"
-              stroke="#25473d"
+              stroke="var(--chart)"
               strokeWidth="2"
               vectorEffect="non-scaling-stroke"
             />
@@ -84,7 +84,7 @@ function Chart({
                 cx={x(i)}
                 cy={y(p.value)}
                 r={selected === i ? 5 : 3.5}
-                fill="#25473d"
+                fill="var(--chart)"
               />
             ))}
           </svg>

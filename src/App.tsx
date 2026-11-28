@@ -5,6 +5,7 @@ import { Header } from "./components/Controls";
 import { activeSession } from "./domain/selectors";
 import { initialData, localDay } from "./domain/model";
 import type { Action } from "./domain/transitions";
+import { useAppearance } from "./state/appearance";
 import { useApp } from "./state/AppState";
 import { download, exportBackup } from "./storage/storage";
 import { usePwa } from "./pwa";
@@ -22,6 +23,7 @@ function route() {
 }
 export function App() {
   const state = useApp();
+  const { appearance, changeAppearance } = useAppearance();
   const { data, store } = state;
   const [current, setCurrent] = useState(route);
   const [error, setError] = useState("");
@@ -213,6 +215,8 @@ export function App() {
             act={act}
             store={store}
             offline={pwa.offline}
+            appearance={appearance}
+            changeAppearance={changeAppearance}
           />
         )}
         {state.canUndo &&
