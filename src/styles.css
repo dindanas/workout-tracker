@@ -1032,3 +1032,39 @@ html {
 .progress-metrics button:last-child:nth-child(odd) {
   grid-column: 1 / -1;
 }
+.rotation-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+}
+.rotation-grid .routine-card {
+  min-width: 0;
+  padding: 0.75rem;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+}
+.rotation-grid .routine-card button {
+  margin-top: auto;
+}
+.training-days {
+  display: grid;
+  grid-template-columns: repeat(14, 1fr);
+  gap: 2px;
+}
+.training-days span {
+  text-align: center;
+  font-size: 0.72rem;
+  background: #eef0e8;
+}
+.training-days .trained {
+  background: #25473d;
+  color: white;
+  font-weight: 700;
+}
+.continue-set {
+  width: 100%;
+  text-align: left;
+  font-size: 0.85rem;
+  padding: 0.4rem 0.75rem;
+}

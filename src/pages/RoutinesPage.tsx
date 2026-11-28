@@ -1,3 +1,4 @@
+import { RotationPreview } from "../components/RotationPreview";
 import { lastRoutineSession } from "../domain/program";
 import { displayDay } from "../domain/selectors";
 import { ExerciseLibrary } from "../components/Insights";
@@ -139,6 +140,12 @@ export function RoutinesPage({
             Rename
           </button>
         }
+      />
+      <RotationPreview
+        key={routine.id}
+        data={data}
+        act={act}
+        routine={routine}
       />
       <div className="stack">
         {routine.items.map((item, index) => {

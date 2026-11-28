@@ -1,5 +1,5 @@
 import { VolumeOverview } from "../components/Insights";
-import { Icon } from "../components/Icon";
+import { shiftDay } from "../domain/analytics";
 import { useState } from "react";
 import { localDay, type Data } from "../domain/model";
 import { lastRoutineSession } from "../domain/program";
@@ -21,6 +21,27 @@ export function WorkoutPage({
 }) {
   const active = activeSession(data);
   const [day, setDay] = useState(localDay());
+  const dates = new Map(
+    data.routines.map((r) => [r.id, lastRoutineSession(data, r.id)?.day]),
+  );
+  const nextNames = ["Push", "Pull"].flatMap((name) => {
+    const pair = data.routines.filter(
+      (r) => r.name === name + " 1" || r.name === name + " 2",
+    );
+    if (pair.length !== 2) return [];
+    pair.sort(
+      (a, b) =>
+        (dates.get(a.id) ?? "").localeCompare(dates.get(b.id) ?? "") ||
+        a.name.localeCompare(b.name),
+    );
+    return [pair[0].name];
+  });
+  const days = new Set(
+    data.sessions.filter((s) => s.status === "completed").map((s) => s.day),
+  );
+  const recent = Array.from({ length: 28 }, (_, i) =>
+    shiftDay(localDay(), i - 27),
+  );
   return (
     <section className="page">
       <Header
@@ -31,7 +52,7 @@ export function WorkoutPage({
             : "A little stronger, one session at a time."
         }
       />
-      <VolumeOverview data={data} act={act} compact />
+
       {active ? (
         <SessionEditor
           key={active.id}
@@ -43,16 +64,6 @@ export function WorkoutPage({
         />
       ) : (
         <>
-          <div className="start-intro">
-            <span className="big-mark" aria-hidden="true">
-              <Icon name="arrow" />
-            </span>
-            <div>
-              <p className="eyebrow">TODAY’S WORK</p>
-              <h2>Choose a starting point</h2>
-              <p>Your previous numbers will be beside every set.</p>
-            </div>
-          </div>
           <label className="date-field">
             Workout day
             <input
@@ -62,30 +73,18 @@ export function WorkoutPage({
               onChange={(e) => setDay(e.target.value)}
             />
           </label>
-          <div className="routine-grid">
-            {data.routines.map((r, index) => (
+          <div className="routine-grid rotation-grid">
+            {data.routines.map((r) => (
               <article className="routine-card" key={r.id}>
-                <div className="routine-number">
-                  {String(index + 1).padStart(2, "0")}
-                  <span aria-hidden="true">
-                    <Icon name="arrow" />
-                  </span>
-                </div>
                 <h2>{r.name}</h2>
                 <p className="last-workout">
-                  {lastRoutineSession(data, r.id)
-                    ? `Last completed · ${displayDay(lastRoutineSession(data, r.id)!.day)}`
+                  {dates.get(r.id)
+                    ? "Last completed · " + displayDay(dates.get(r.id)!)
                     : "Not yet performed"}
                 </p>
-                <p>
-                  {r.items
-                    .map(
-                      (item) =>
-                        data.exercises.find((e) => e.id === item.exerciseId)!
-                          .name,
-                    )
-                    .join(" · ") || "Make it yours in Routines"}
-                </p>
+                {nextNames.includes(r.name) && (
+                  <strong>Next {r.name.split(" ")[0].toLowerCase()}</strong>
+                )}
                 <button
                   className="primary"
                   onClick={() => act({ type: "start", routineId: r.id, day })}
@@ -102,11 +101,32 @@ export function WorkoutPage({
             <span>+ Start empty</span>
             <small>Build your workout as you go</small>
           </button>
-          <p className="fine-print">
-            No fake history. Your log starts with your first completed workout.
-          </p>
+          <section className="card">
+            <h2>Last four weeks</h2>
+            <p>
+              {recent.filter((d) => days.has(d)).length} training days ·{" "}
+              {displayDay(recent[0])} – {displayDay(recent[27])}
+            </p>
+            <div className="training-days">
+              {recent.map((d) => (
+                <span
+                  key={d}
+                  className={days.has(d) ? "trained" : ""}
+                  title={
+                    displayDay(d) + (days.has(d) ? " · trained" : " · rest")
+                  }
+                  aria-label={
+                    displayDay(d) + (days.has(d) ? " · trained" : " · rest")
+                  }
+                >
+                  {Number(d.slice(-2))}
+                </span>
+              ))}
+            </div>
+          </section>
         </>
       )}
+      <VolumeOverview data={data} act={act} compact />
     </section>
   );
 }

@@ -2,6 +2,8 @@ import { useState } from "react";
 import { displayDay } from "../domain/selectors";
 import { localDay, type Data } from "../domain/model";
 import {
+  assistedExercise,
+  matchingSets,
   period,
   volume,
   weeklyHistory,
@@ -311,17 +313,24 @@ export function ExerciseTrend({
   );
   const timed =
     data.exercises.find((e) => e.id === exerciseId)?.measure === "seconds";
+  const assisted = assistedExercise(
+    data.exercises.find((e) => e.id === exerciseId)?.name ?? "",
+  );
   const unit = timed ? "seconds" : "reps";
   const metrics = [
     {
       key: "weight",
-      name: "Heaviest weight",
+      name: assisted ? "Least assistance" : "Heaviest weight",
       unit: "kg",
       value: (p: (typeof points)[number]) => p.weight,
     },
     {
       key: "quantity",
-      name: timed ? "Duration at that weight" : "Reps at that weight",
+      name: timed
+        ? "Duration at that weight"
+        : assisted
+          ? "Reps at that assistance"
+          : "Reps at that weight",
       unit,
       value: (p: (typeof points)[number]) => p.reps,
     },
@@ -331,7 +340,7 @@ export function ExerciseTrend({
       unit,
       value: (p: (typeof points)[number]) => p.totalReps,
     },
-    ...(!timed && points.some((p) => p.weight > 0)
+    ...(!assisted && !timed && points.some((p) => p.weight > 0)
       ? [
           {
             key: "volume",
@@ -351,6 +360,8 @@ export function ExerciseTrend({
   const metric = metrics.find((m) => m.key === metricKey) ?? metrics[0];
   const latest = points.at(-1);
   const previous = points.at(-2);
+  const matches =
+    previous && latest ? matchingSets(previous.sets, latest.sets) : [];
   const format = (n: number) => Number(n.toFixed(1)).toLocaleString();
   return (
     <section className="card exercise-trend">
@@ -371,6 +382,42 @@ export function ExerciseTrend({
             Latest workout · {displayDay(latest.day)}. Tap a metric to change
             the chart.
           </p>
+          {previous && (
+            <section aria-label="Matching set comparison">
+              <h3>Compared with {displayDay(previous.day)}</h3>
+              {matches.length === 0 && (
+                <p>No matching weight in these two workouts.</p>
+              )}
+              {assisted &&
+                latest.reps === previous.reps &&
+                latest.weight !== previous.weight && (
+                  <p>
+                    {Math.abs(latest.weight - previous.weight)} kg{" "}
+                    {latest.weight < previous.weight ? "less" : "more"}{" "}
+                    assistance for {latest.reps} reps.
+                  </p>
+                )}
+              {matches.map((m) => (
+                <p key={m.weight}>
+                  <strong>
+                    {m.after === m.before
+                      ? "Same " + unit
+                      : (m.after > m.before ? "+" : "") +
+                        (m.after - m.before) +
+                        " " +
+                        (Math.abs(m.after - m.before) === 1
+                          ? timed
+                            ? "second"
+                            : "rep"
+                          : unit)}
+                  </strong>{" "}
+                  across {m.count} matching {m.count === 1 ? "set" : "sets"} at{" "}
+                  {m.weight} kg{assisted ? " assistance" : ""} · {m.before} →{" "}
+                  {m.after}
+                </p>
+              ))}
+            </section>
+          )}
           <div
             className="progress-metrics"
             role="group"
@@ -414,11 +461,13 @@ export function ExerciseTrend({
             }))}
           />
           <p className="fine-print">
-            {timed
-              ? "Compare load and duration together. Duration is recorded in seconds."
-              : "Compare weight and reps together. Load volume is the sum of kg × reps across sets; extra sets can increase it without a heavier lift. Bodyweight is not included."}
+            {assisted
+              ? "Compare assistance at equal reps. Less assistance at the same bodyweight means more work."
+              : timed
+                ? "Compare load and duration together. Duration is recorded in seconds."
+                : "Compare weight and reps together. Load volume is the sum of kg × reps across sets; extra sets can increase it without a heavier lift. Bodyweight is not included."}
           </p>
-          <details open>
+          <details>
             <summary>All completed sets by session</summary>
             {points.map((p) => (
               <div className="progress-session" key={p.id}>

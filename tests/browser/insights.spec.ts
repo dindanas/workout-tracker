@@ -78,7 +78,7 @@ test("v2 migration, volume, progression, editable snapshots, old backup import a
     page.locator("details").filter({
       has: page.getByText("All completed sets by session", { exact: true }),
     }),
-  ).toHaveAttribute("open", "");
+  ).not.toHaveAttribute("open", "");
   await expect(
     page.getByRole("button", {
       name: "2026-11-09: 60 kg × 10 reps",

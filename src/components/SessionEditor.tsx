@@ -6,6 +6,7 @@ import {
   previousPerformance,
   unfinishedCount,
 } from "../domain/selectors";
+import { assistedExercise } from "../domain/analytics";
 import { move, type Action } from "../domain/transitions";
 import { SwipeToRemove } from "./SwipeToRemove";
 import { Confirm, Dialog, ExercisePicker } from "./Controls";
@@ -42,6 +43,10 @@ export function SessionEditor({
       Object.assign(s.exercises[exerciseIndex].sets[setIndex], patch);
     });
   const completed = completedSets(session).length;
+  const next = session.exercises.find(
+    (e) => !e.skipped && e.sets.some((s) => !s.completedAt),
+  );
+  const nextIndex = next?.sets.findIndex((s) => !s.completedAt) ?? -1;
   return (
     <>
       <div className="workout-bar">
@@ -66,6 +71,20 @@ export function SessionEditor({
             {correction ? "Review changes" : "Finish"}
           </button>
         </div>
+        {!correction && next && (
+          <button
+            className="continue-set"
+            onClick={() => {
+              const row = document.getElementById(
+                "row-" + next.sets[nextIndex].id,
+              );
+              row?.scrollIntoView({ block: "center" });
+              row?.focus({ preventScroll: true });
+            }}
+          >
+            Continue {session.name} · {next.name}, set {nextIndex + 1}
+          </button>
+        )}
       </div>
       <div className="session-heading">
         <h2>{session.name}</h2>
@@ -212,7 +231,9 @@ export function SessionEditor({
                     <div className="set-head" aria-hidden="true">
                       <span>SET</span>
                       <span>PREVIOUS</span>
-                      <span>KG</span>
+                      <span>
+                        {assistedExercise(exercise.name) ? "ASSIST KG" : "KG"}
+                      </span>
                       <span>
                         {exercise.measure === "seconds" ? "SEC" : "REPS"}
                       </span>
@@ -231,6 +252,8 @@ export function SessionEditor({
                       return (
                         <div
                           key={set.id}
+                          id={"row-" + set.id}
+                          tabIndex={-1}
                           className={`set-block ${set.completedAt ? "is-complete" : ""}`}
                         >
                           <div className="set-row">
@@ -250,7 +273,7 @@ export function SessionEditor({
                               )}
                             </span>
                             <input
-                              aria-label={`${setContext(si)} weight in kg`}
+                              aria-label={`${setContext(si)} ${assistedExercise(exercise.name) ? "assistance" : "weight"} in kg`}
                               inputMode="decimal"
                               maxLength={20}
                               placeholder="0"

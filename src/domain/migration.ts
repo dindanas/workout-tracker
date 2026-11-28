@@ -22,6 +22,30 @@ export function repairClassifications(current: Data): Data {
       if (e.muscles === null) e.muscles = identify(e.name);
       e.name = canonicalExerciseName(e.name);
     }
+  // Remove only untouched, unused copies created by the built-in catalog.
+  const referenced = new Set([
+    ...sessions.flatMap((s) => s.exercises.map((e) => e.exerciseId)),
+    ...data.routines.flatMap((r) => r.items.map((i) => i.exerciseId)),
+  ]);
+  data.exercises = data.exercises.filter((e) => {
+    const index = /^library-(\d+)(?:-new)*$/.exec(e.id)?.[1];
+    const entry = index === undefined ? undefined : library[Number(index)];
+    if (
+      !entry ||
+      referenced.has(e.id) ||
+      e.name !== canonicalExerciseName(entry.name) ||
+      e.measure ||
+      e.perSide ||
+      JSON.stringify(e.muscles) !== JSON.stringify(entry.muscles)
+    )
+      return true;
+    return !data.exercises.some(
+      (other) =>
+        other.id !== e.id &&
+        other.name === e.name &&
+        (!/^library-\d+(?:-new)*$/.test(other.id) || referenced.has(other.id)),
+    );
+  });
   return data;
 }
 export function migrate(raw: unknown): Data {
@@ -57,7 +81,11 @@ export function migrate(raw: unknown): Data {
   library.forEach((e, i) => {
     if (
       exercises.length < 2000 &&
-      !exercises.some((x) => normalizeName(x.name) === normalizeName(e.name))
+      !exercises.some(
+        (x) =>
+          normalizeName(canonicalExerciseName(x.name)) ===
+          normalizeName(canonicalExerciseName(e.name)),
+      )
     ) {
       let id = `library-${i}`;
       while (used.has(id)) id += "-new";

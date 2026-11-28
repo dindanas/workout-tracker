@@ -1,3 +1,4 @@
+import { identify } from "./muscles";
 import type { Data } from "./model";
 
 // Ordered rules put specific movements before broader names (rear-delt rows before rows).
@@ -80,6 +81,14 @@ const groups = [
     ],
   },
   {
+    pattern: /reverse wrist curl|wrist extension/,
+    names: ["Reverse wrist curl", "Barbell reverse wrist curl"],
+  },
+  {
+    pattern: /wrist curl|wrist flexion/,
+    names: ["Wrist curl", "Dumbbell wrist curl"],
+  },
+  {
     pattern: /curl|bicep/,
     names: ["Dumbbell curl", "Cable curl", "Barbell curl"],
   },
@@ -119,8 +128,31 @@ export function replacementOptions(
     seen.add(key);
     options.push({ name, suggested: true });
   }
-  return options.sort(
-    (a, b) =>
-      Number(b.suggested) - Number(a.suggested) || a.name.localeCompare(b.name),
+  const used = new Set(
+    data.sessions
+      .filter((s) => s.status === "completed")
+      .flatMap((s) =>
+        s.exercises
+          .filter((e) => !e.skipped && e.sets.some((set) => set.completedAt))
+          .map((e) => e.exerciseId),
+      ),
   );
+  const assignments = (id: string | undefined, name: string) =>
+    data.exercises.find((e) => e.id === id)?.muscles ?? identify(name) ?? [];
+  const primary = assignments(source.exerciseId, source.name).filter(
+    (m) => m.credit === 1,
+  );
+  const overlap = (e: (typeof options)[number]) =>
+    assignments(e.id, e.name).filter(
+      (m) => m.credit === 1 && primary.some((s) => s.muscle === m.muscle),
+    ).length;
+  const score = (e: (typeof options)[number]) =>
+    (e.suggested ? 100 : 0) + overlap(e) * 5 + (e.id && used.has(e.id) ? 1 : 0);
+  const ranked = options.sort(
+    (a, b) => score(b) - score(a) || a.name.localeCompare(b.name),
+  );
+  return ranked.map((e) => ({
+    ...e,
+    suggested: e.suggested || overlap(e) > 0,
+  }));
 }

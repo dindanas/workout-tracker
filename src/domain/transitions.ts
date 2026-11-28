@@ -113,20 +113,25 @@ export function transition(
       if ((action.routineId && !routine) || (action.repeatId && !repeat))
         throw new Error("Workout source no longer exists.");
       const exercises = routine
-        ? routine.items.map((item) => ({
-            id: uid(),
-            exerciseId: item.exerciseId,
-            routineItemId: item.id,
-            name: data.exercises.find((e) => e.id === item.exerciseId)!.name,
-            muscles: structuredClone(
-              data.exercises.find((e) => e.id === item.exerciseId)!.muscles,
-            ),
-            ...(item.measure ? { measure: item.measure } : {}),
-            ...(item.perSide ? { perSide: item.perSide } : {}),
-            ...(item.targetReps ? { targetReps: item.targetReps } : {}),
-            skipped: false,
-            sets: Array.from({ length: item.defaultSets }, blank),
-          }))
+        ? routine.items.map((item) => {
+            const exercise = data.exercises.find(
+              (e) => e.id === item.exerciseId,
+            )!;
+            const measure = item.measure ?? exercise.measure;
+            const perSide = item.perSide ?? exercise.perSide;
+            return {
+              id: uid(),
+              exerciseId: exercise.id,
+              routineItemId: item.id,
+              name: exercise.name,
+              muscles: structuredClone(exercise.muscles),
+              ...(measure ? { measure } : {}),
+              ...(perSide !== undefined ? { perSide } : {}),
+              ...(item.targetReps ? { targetReps: item.targetReps } : {}),
+              skipped: false,
+              sets: Array.from({ length: item.defaultSets }, blank),
+            };
+          })
         : repeat
           ? repeat.exercises
               .filter((e) => !e.skipped)
@@ -143,7 +148,11 @@ export function transition(
       const started: Session = {
         id: uid(),
         name: routine?.name ?? repeat?.name ?? "Empty workout",
-        routineId: routine?.id ?? null,
+        routineId:
+          routine?.id ??
+          (data.routines.some((r) => r.id === repeat?.routineId)
+            ? repeat!.routineId
+            : null),
         day: action.day ?? context.day,
         startedAt: context.now,
         finishedAt: null,
@@ -169,9 +178,40 @@ export function transition(
       data.sessions.push(started);
       break;
     }
-    case "session":
-      action.change(session(action.id));
+    case "session": {
+      const draft = session(action.id);
+      const oldDay = draft.day;
+      action.change(draft);
+      if (oldDay !== draft.day) {
+        for (const exercise of draft.exercises) {
+          const prior = previousPerformance(data, exercise.exerciseId, draft);
+          const old = previousPerformance(data, exercise.exerciseId, {
+            ...draft,
+            day: oldDay,
+          });
+          exercise.sets.forEach((set, index) => {
+            if (set.completedAt) return;
+            const previous = prior?.sets[index];
+            for (const field of ["weight", "reps"] as const) {
+              const flag =
+                field === "weight" ? "weightSuggested" : "repsSuggested";
+              if (
+                set[flag] ??
+                (!set[field] || set[field] === old?.sets[index]?.[field])
+              ) {
+                set[field] =
+                  previous?.[field] ??
+                  (field === "reps" && exercise.targetReps
+                    ? String(exercise.targetReps)
+                    : "");
+                set[flag] = true;
+              }
+            }
+          });
+        }
+      }
       break;
+    }
     case "complete": {
       const s = session(action.sessionId);
       const e = s.exercises.find((e) => e.id === action.exerciseId)!;

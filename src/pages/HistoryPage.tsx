@@ -221,15 +221,6 @@ export function HistoryPage({
               })}{" "}
               start
             </span>
-            {exerciseId && (
-              <span className="performance-inline">
-                {s.exercises
-                  .filter((e) => e.exerciseId === exerciseId && !e.skipped)
-                  .flatMap((e) => e.sets)
-                  .map((set) => `${set.weight} kg × ${set.reps}`)
-                  .join(" · ")}
-              </span>
-            )}
           </button>
         ))}
       </div>

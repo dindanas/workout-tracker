@@ -65,11 +65,27 @@ export function volume(
   }
   return { rows, unclassified };
 }
+export const assistedExercise = (name: string) => /\bassisted\b/i.test(name);
+type RecordedSet = { weight: number; reps: number };
+export function matchingSets(previous: RecordedSet[], latest: RecordedSet[]) {
+  return [...new Set(latest.map((s) => s.weight))].flatMap((weight) => {
+    const a = previous.filter((s) => s.weight === weight);
+    const b = latest.filter((s) => s.weight === weight);
+    const count = Math.min(a.length, b.length);
+    if (!count) return [];
+    const total = (sets: RecordedSet[]) =>
+      sets.slice(0, count).reduce((n, s) => n + s.reps, 0);
+    return [{ weight, count, before: total(a), after: total(b) }];
+  });
+}
 export function progression(
   data: Data,
   exerciseId: string,
   since = "0000-01-01",
 ) {
+  const assisted = assistedExercise(
+    data.exercises.find((e) => e.id === exerciseId)?.name ?? "",
+  );
   return history(data)
     .filter((s) => s.day >= since)
     .reverse()
@@ -80,7 +96,9 @@ export function progression(
         .map((x) => ({ weight: Number(x.weight), reps: Number(x.reps) }));
       if (!sets.length) return [];
       const best = [...sets].sort(
-        (a, b) => b.weight - a.weight || b.reps - a.reps,
+        (a, b) =>
+          (assisted ? a.weight - b.weight : b.weight - a.weight) ||
+          b.reps - a.reps,
       )[0];
       return [
         {
