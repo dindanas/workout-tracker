@@ -153,7 +153,7 @@ export function ExercisePicker({
               {e.suggested
                 ? "Suggested · same muscle group"
                 : e.id
-                  ? `Reuse · ${e.id.slice(0, 6)}`
+                  ? "Reuse saved exercise"
                   : "New exercise"}
             </small>
           </button>
