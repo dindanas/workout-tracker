@@ -26,7 +26,7 @@ function Chart({
   const x = (i: number) =>
     points.length === 1
       ? width / 2
-      : 36 + (i * (width - 60)) / (points.length - 1);
+      : 36 + (i * (width - 80)) / (points.length - 1);
   const y = (value: number) => 112 - (value / max) * 90;
   const showYear =
     new Set(points.map((p) => (p.day ?? p.label.slice(0, 10)).slice(0, 4)))
