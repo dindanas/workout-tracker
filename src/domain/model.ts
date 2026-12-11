@@ -125,6 +125,7 @@ export const dataSchema = z
       .nullable(),
     settings: z.strictObject({
       programRevision: z.literal(1).optional(),
+      exerciseLabelRevision: z.literal(2).optional(),
       restSeconds: z.number().int().min(15).max(600),
       targets: z.record(z.string(), z.number().positive().max(100)).default({}),
     }),

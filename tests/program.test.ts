@@ -115,8 +115,8 @@ it("keeps unspecified reps blank and omits hammer curls from Pull 1", () => {
 });
 it.each([
   ["Legs", "Prone leg curl", "Seated leg curl"],
-  ["Pull 1", "Dumbbell reverse curl", "Barbell reverse wrist curl"],
-  ["Push 1", "Barbell wrist curl", "Dumbbell wrist curl"],
+  ["Pull 1", "Dumbbell reverse curl", "Dumbbell wrist curl"],
+  ["Push 1", "Barbell wrist curl", "Barbell reverse wrist curl"],
 ])(
   "corrects an existing %s exercise without touching its logged sets",
   (routineName, name, oldName) => {
@@ -124,6 +124,13 @@ it.each([
     const routine = old.routines.find((r) => r.name === routineName)!;
     const exercise = old.exercises.find((e) => e.name === name)!;
     expect(routine.items.some((i) => i.exerciseId === exercise.id)).toBe(true);
+    delete old.settings.exerciseLabelRevision;
+    for (const entry of old.exercises) {
+      if (entry.name === "Dumbbell reverse curl")
+        entry.name = "Dumbbell wrist curl";
+      if (entry.name === "Barbell wrist curl")
+        entry.name = "Barbell reverse wrist curl";
+    }
     exercise.name = oldName;
     old.exercises.push({ ...exercise, id: "unrelated", name: oldName });
     old = transition(old, { type: "start", routineId: routine.id }, context);

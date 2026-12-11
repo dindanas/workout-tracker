@@ -25,8 +25,8 @@ export const program: { name: string; prior?: string; items: Entry[] }[] = [
       ["Cable chest flyes", 3],
       ["Overhead press", 3],
       ["Lateral raise (cable)", 3],
-      ["Barbell wrist curl", 3],
       ["Dumbbell reverse curl", 3],
+      ["Barbell wrist curl", 3],
       ["Tricep cable pushdown (one arm)", 3],
     ],
   },
@@ -49,8 +49,8 @@ export const program: { name: string; prior?: string; items: Entry[] }[] = [
       ["Chest-supported row", 3],
       ["Biceps curl (cable)", 3],
       ["Face pulls", 3],
-      ["Barbell wrist curl", 3],
       ["Dumbbell reverse curl", 3],
+      ["Barbell wrist curl", 3],
       ["Ab wheel", 3],
     ],
   },
@@ -62,8 +62,8 @@ export const program: { name: string; prior?: string; items: Entry[] }[] = [
       ["DB row", 4, 12],
       ["Seated incline bicep curl", 4, 10],
       ["Seated DB rear delt raises", 5, 15],
-      ["Barbell wrist curl", 3],
       ["Dumbbell reverse curl", 3],
+      ["Barbell wrist curl", 3],
       ["AB - DB side bend", 3, 15, undefined, true],
     ],
   },
@@ -154,22 +154,23 @@ function mapping(name: string): Mapping {
 const programNameCorrections = [
   {
     routines: ["Legs"],
-    oldName: "seated leg curl",
+    oldNames: ["seated leg curl"],
     name: "Prone leg curl",
   },
   {
     routines: ["Push", "Push 1", "Pull", "Pull 1", "Pull 2"],
-    oldName: "dumbbell wrist curl",
-    name: "Barbell wrist curl",
+    oldNames: ["dumbbell wrist curl", "barbell wrist curl"],
+    name: "Dumbbell reverse curl",
   },
   {
     routines: ["Push", "Push 1", "Pull", "Pull 1", "Pull 2"],
-    oldName: "barbell reverse wrist curl",
-    name: "Dumbbell reverse curl",
+    oldNames: ["barbell reverse wrist curl", "dumbbell reverse curl"],
+    name: "Barbell wrist curl",
   },
 ];
 
 function correctProgramNames(current: Data): Data {
+  if (current.settings.exerciseLabelRevision === 2) return current;
   const updates = new Map<string, (typeof programNameCorrections)[number]>();
   for (const routine of current.routines) {
     for (const item of routine.items) {
@@ -178,13 +179,14 @@ function correctProgramNames(current: Data): Data {
       const name = normalizeName(canonicalExerciseName(exercise.name));
       const correction = programNameCorrections.find(
         (entry) =>
-          entry.routines.includes(routine.name) && entry.oldName === name,
+          entry.routines.includes(routine.name) &&
+          entry.oldNames.includes(name),
       );
       if (correction) updates.set(exercise.id, correction);
     }
   }
-  if (!updates.size) return current;
   const data = structuredClone(current);
+  data.settings.exerciseLabelRevision = 2;
   for (const exercise of data.exercises) {
     const correction = updates.get(exercise.id);
     if (correction) exercise.name = correction.name;
@@ -197,8 +199,9 @@ function correctProgramNames(current: Data): Data {
       const correction = updates.get(exercise.exerciseId);
       if (
         correction &&
-        normalizeName(canonicalExerciseName(exercise.name)) ===
-          correction.oldName
+        correction.oldNames.includes(
+          normalizeName(canonicalExerciseName(exercise.name)),
+        )
       ) {
         exercise.name = correction.name;
       }

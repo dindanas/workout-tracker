@@ -155,13 +155,17 @@ test("shows corrected names and original sets in existing workout history", asyn
     seed: "exercise-name-upgrade",
   };
   let data = installProgram(initialData());
+  delete data.settings.exerciseLabelRevision;
   const oldNames = new Map([
-    ["Barbell wrist curl", "Dumbbell wrist curl"],
-    ["Dumbbell reverse curl", "Barbell reverse wrist curl"],
+    ["Dumbbell reverse curl", { label: "Barbell wrist curl", kg: "6" }],
+    ["Barbell wrist curl", { label: "Dumbbell reverse curl", kg: "20" }],
   ]);
+  const weights = new Map(
+    [...oldNames.values()].map(({ label, kg }) => [label, kg]),
+  );
   for (const exercise of data.exercises)
-    exercise.name = oldNames.get(exercise.name) ?? exercise.name;
-  const routine = data.routines.find((r) => r.name === "Push 1")!;
+    exercise.name = oldNames.get(exercise.name)?.label ?? exercise.name;
+  const routine = data.routines.find((r) => r.name === "Pull 1")!;
   data = transition(data, { type: "start", routineId: routine.id }, context);
   const s = data.sessions[0];
   data = transition(
@@ -171,9 +175,9 @@ test("shows corrected names and original sets in existing workout history", asyn
       id: s.id,
       change: (session) => {
         for (const exercise of session.exercises)
-          if ([...oldNames.values()].includes(exercise.name))
+          if (weights.has(exercise.name))
             Object.assign(exercise.sets[0], {
-              weight: "12.5",
+              weight: weights.get(exercise.name)!,
               reps: "11",
               note: "Original set",
               completedAt: context.now,
@@ -192,11 +196,11 @@ test("shows corrected names and original sets in existing workout history", asyn
   await page.goto(base);
   await page.getByRole("button", { name: "History", exact: true }).click();
   await page.locator(".history-item").first().click();
-  for (const name of oldNames.keys()) {
+  for (const [name, { kg }] of oldNames) {
     const card = page.locator("article").filter({
       has: page.getByRole("heading", { name, exact: true }),
     });
-    await expect(card).toContainText("12.5 kg × 11 reps");
+    await expect(card).toContainText(`${kg} kg × 11 reps`);
     await expect(card).toContainText("Original set");
   }
 });
