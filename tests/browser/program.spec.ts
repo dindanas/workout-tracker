@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { initialData } from "../../src/domain/model";
+import { installProgram } from "../../src/domain/program";
 import { transition } from "../../src/domain/transitions";
 const base = "http://127.0.0.1:4173/workout-tracker/";
 test.beforeEach(async ({ request }) => {
@@ -144,4 +145,58 @@ test("import configures routines while preserving history and last-date continui
       exact: true,
     }),
   ).toHaveValue("10");
+});
+test("shows corrected names and original sets in existing workout history", async ({
+  page,
+}) => {
+  const context = {
+    now: "2026-11-26T10:00:00.000Z",
+    day: "2026-11-26",
+    seed: "exercise-name-upgrade",
+  };
+  let data = installProgram(initialData());
+  const oldNames = new Map([
+    ["Barbell wrist curl", "Dumbbell wrist curl"],
+    ["Dumbbell reverse curl", "Barbell reverse wrist curl"],
+  ]);
+  for (const exercise of data.exercises)
+    exercise.name = oldNames.get(exercise.name) ?? exercise.name;
+  const routine = data.routines.find((r) => r.name === "Push 1")!;
+  data = transition(data, { type: "start", routineId: routine.id }, context);
+  const s = data.sessions[0];
+  data = transition(
+    data,
+    {
+      type: "session",
+      id: s.id,
+      change: (session) => {
+        for (const exercise of session.exercises)
+          if ([...oldNames.values()].includes(exercise.name))
+            Object.assign(exercise.sets[0], {
+              weight: "12.5",
+              reps: "11",
+              note: "Original set",
+              completedAt: context.now,
+            });
+      },
+    },
+    context,
+  );
+  data = transition(data, { type: "finish", id: s.id }, context);
+  await page.addInitScript((data) => {
+    localStorage.setItem(
+      "workout-tracker/v2",
+      JSON.stringify({ revision: 1, writer: "before-rename", data }),
+    );
+  }, data);
+  await page.goto(base);
+  await page.getByRole("button", { name: "History", exact: true }).click();
+  await page.locator(".history-item").first().click();
+  for (const name of oldNames.keys()) {
+    const card = page.locator("article").filter({
+      has: page.getByRole("heading", { name, exact: true }),
+    });
+    await expect(card).toContainText("12.5 kg × 11 reps");
+    await expect(card).toContainText("Original set");
+  }
 });

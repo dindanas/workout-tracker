@@ -113,3 +113,43 @@ it("keeps unspecified reps blank and omits hammer curls from Pull 1", () => {
   ).toBe(true);
   expect(program[2].items.some(([name]) => /hammer/i.test(name))).toBe(false);
 });
+it.each([
+  ["Legs", "Prone leg curl", "Seated leg curl"],
+  ["Pull 1", "Dumbbell reverse curl", "Barbell reverse wrist curl"],
+  ["Push 1", "Barbell wrist curl", "Dumbbell wrist curl"],
+])(
+  "corrects an existing %s exercise without touching its logged sets",
+  (routineName, name, oldName) => {
+    let old = installProgram(initialData());
+    const routine = old.routines.find((r) => r.name === routineName)!;
+    const exercise = old.exercises.find((e) => e.name === name)!;
+    expect(routine.items.some((i) => i.exerciseId === exercise.id)).toBe(true);
+    exercise.name = oldName;
+    old.exercises.push({ ...exercise, id: "unrelated", name: oldName });
+    old = transition(old, { type: "start", routineId: routine.id }, context);
+    const snapshot = activeSession(old)!.exercises.find(
+      (e) => e.exerciseId === exercise.id,
+    )!;
+    Object.assign(snapshot.sets[0], {
+      weight: "22.5",
+      reps: "11",
+      note: "Keep this",
+      completedAt: context.now,
+    });
+    const corrected = installProgram(old);
+    expect(corrected.routines).toEqual(old.routines);
+    expect(corrected.exercises.find((e) => e.id === exercise.id)?.name).toBe(
+      name,
+    );
+    expect(corrected.exercises.find((e) => e.id === "unrelated")?.name).toBe(
+      oldName,
+    );
+    expect(
+      activeSession(corrected)!.exercises.find(
+        (e) => e.exerciseId === exercise.id,
+      ),
+    ).toEqual({ ...snapshot, name });
+    expect(installProgram(corrected)).toBe(corrected);
+    expect(snapshot.name).toBe(oldName);
+  },
+);
